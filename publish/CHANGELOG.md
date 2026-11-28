@@ -1,3 +1,8 @@
+
+- v1.89
+  - Fixes unauthorized message showing every time the console is opened (when not admin). Thanks Zeall!
+  - Fixes `print=`, `filter=` and `data=` not working with a numeric data key. Thanks Zeall!
+
 - v1.88
   - Fixed for the new update.
 
