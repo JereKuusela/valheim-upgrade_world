@@ -55,7 +55,7 @@ public class ServerExecution
   }
   private static void RPC_Do_RequestSync(ZRpc rpc, int clientLocationHash, int clientVegetationHash)
   {
-    if (!IsAllowed(rpc)) return;
+    if (!Settings.IsRoot(rpc.GetSocket().GetHostName())) return;
     var locationIds = string.Join("|", LocationOperation.AllIds());
     var vegetationIds = string.Join("|", VegetationOperation.AllIds());
     var serverLocationHash = locationIds.GetStableHashCode();
