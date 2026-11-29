@@ -31,10 +31,10 @@ public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = nul
   {
     foreach (var s in values) Print(s, addDot);
   }
-  protected void PrintOnce(string value, bool addDot = true)
+  protected void PrintOnce(string value, bool addDot = true, float limiter = 10f)
   {
     if (addDot && !value.EndsWith(".")) value += ".";
-    Helper.PrintOnce(Context, User, value, 10f);
+    Helper.PrintOnce(Context, User, value, limiter);
   }
   protected void AddPin(Vector3 pos)
   {

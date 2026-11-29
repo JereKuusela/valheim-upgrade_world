@@ -10,8 +10,6 @@ public abstract class ZoneOperation(Terminal context, FiltererParameters args) :
   public string Operation = "BaseOperation";
   protected Vector2s[] ZonesToUpgrade = Zones.GetZones(args);
   protected int ZoneIndex = 0;
-  ///<summary>Some operations can be done outside the zone loading logic.</summary>
-  protected int PreOperated = 0;
   protected FiltererParameters Args = args;
   protected List<IZoneFilterer> Filterers = [];
   protected string InitString = "";
@@ -28,6 +26,7 @@ public abstract class ZoneOperation(Terminal context, FiltererParameters args) :
   protected abstract bool ExecuteZone(Vector2s zone);
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
+    UpdateConsole(true);
     if (ZonesToUpgrade == null || ZonesToUpgrade.Length == 0)
       yield break;
 
@@ -52,12 +51,13 @@ public abstract class ZoneOperation(Terminal context, FiltererParameters args) :
       // Also yield on failure to allow zone loading to complete.
       else
       {
+        UpdateConsole();
         yield return null;
         sw.Restart();
       }
     }
 
-    UpdateConsole();
+    UpdateConsole(true);
   }
 
   private readonly Stopwatch LastSuccessTimer = Stopwatch.StartNew();
@@ -79,18 +79,18 @@ public abstract class ZoneOperation(Terminal context, FiltererParameters args) :
       }
     }
   }
-  private void UpdateConsole()
+  private void UpdateConsole(bool force = false)
   {
     if (Settings.Verbose)
     {
-      var totalString = (ZonesToUpgrade.Length + PreOperated).ToString();
-      var updatedString = (ZoneIndex + PreOperated).ToString().PadLeft(totalString.Length, '0');
-      PrintOnce(Operation + ": " + updatedString + "/" + totalString, false);
+      var totalString = ZonesToUpgrade.Length.ToString();
+      var updatedString = ZoneIndex.ToString().PadLeft(totalString.Length, '0');
+      PrintOnce(Operation + ": " + updatedString + "/" + totalString, false, force ? 0f : 2f);
     }
     else
     {
-      var percent = Math.Min(100, ZonesToUpgrade.Length == 0 ? 100 : (int)Math.Floor(100.0 * (ZoneIndex + PreOperated) / (ZonesToUpgrade.Length + PreOperated)));
-      PrintOnce(Operation + ": " + percent + "%", false);
+      var percent = Math.Min(100, ZonesToUpgrade.Length == 0 ? 100 : (int)Math.Floor(100.0 * ZoneIndex / ZonesToUpgrade.Length));
+      PrintOnce(Operation + ": " + percent + "%", false, force ? 0f : 2f);
     }
   }
 }
