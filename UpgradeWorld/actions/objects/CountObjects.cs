@@ -21,7 +21,7 @@ public class CountObjects : EntityOperation
       counts[zdo.m_prefab] += 1;
       total += 1;
     }
-    var linq = counts.Where(kvp => kvp.Value >= countRange.Min && kvp.Value < countRange.Max).Select(kvp => $"{GetName(kvp.Key)}: {kvp.Value}");
+    var linq = counts.Where(kvp => kvp.Value >= countRange.Min && kvp.Value <= countRange.Max).Select(kvp => $"{GetName(kvp.Key)}: {kvp.Value}");
     string[] texts = [$"Total: {total}", .. linq];
     if (args.Log) LogResult(texts);
     else Print(texts, false);

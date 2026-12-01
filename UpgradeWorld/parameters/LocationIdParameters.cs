@@ -19,13 +19,13 @@ public class LocationIdParameters : FiltererParameters
     {
       var split = par.Split('=');
       var name = split[0];
-      if (name == "id")
+      if (name == "id" && split.Length > 1)
         Include = [.. split[1].Split(',')];
-      else if (name == "ignore")
+      else if (name == "ignore" && split.Length > 1)
         Ignore = [.. split[1].Split(',')];
       else if (name == "log")
         Log = true;
-      else if (name == "explored" && Parse.Boolean(split[1]) is { } explored)
+      else if (name == "explored" && split.Length > 1 && Parse.Boolean(split[1]) is { } explored)
         Explored = explored;
       else continue;
       Unhandled.Remove(par);
@@ -34,7 +34,7 @@ public class LocationIdParameters : FiltererParameters
   public override IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) => base.FilterLocations(locations).Where(location => Zones.MatchesExplored(ZoneSystem.GetZone(location.m_position), Explored));
   public override bool Valid(Terminal terminal)
   {
-    Include = [.. Unhandled.SelectMany(kvp => Parse.Split(kvp)).Distinct()];
+    Include.AddRange(Unhandled.SelectMany(kvp => Parse.Split(kvp)));
     Unhandled.Clear();
     if (!base.Valid(terminal)) return false;
     var invalidIncludes = Include.Where(id => !id.Contains("*") && !Helper.LocationExists(id)).ToList();

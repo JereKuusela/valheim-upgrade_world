@@ -15,7 +15,7 @@ public class CountParameters : DataParameters
     foreach (var par in Unhandled.ToList())
     {
       var split = par.Split('=');
-      if (split[0] == "count")
+      if (split[0] == "count" && split.Length > 1)
       {
         Count = Parse.IntRange(split[1]);
       }

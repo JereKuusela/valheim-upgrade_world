@@ -23,6 +23,7 @@ public class DataParameters : IdParameters
     {
       var split = par.Split('=');
       var name = split[0];
+      if (split.Length == 1 && name != "log") continue;
       var value = string.Join("=", split.Skip(1));
       if (name == "level")
         Level = Parse.IntRange(value);
