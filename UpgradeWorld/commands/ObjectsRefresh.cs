@@ -4,11 +4,7 @@ public class ObjetsRefreshCommand
 {
   public ObjetsRefreshCommand()
   {
-    CommandWrapper.Register("objects_refresh", index =>
-    {
-      if (index == 0) return CommandWrapper.ObjectIds();
-      return DataParameters.Parameters;
-    }, DataParameters.GetAutoComplete());
+    FiltererParameters.Register("objects_refresh", DataParameters.GetAutoComplete([.. DataParameters.ObjectNames, "start", "pin"]), CommandWrapper.ObjectIds);
     Helper.Command("objects_refresh", "[id1,id2,...] [...args] - Refreshes / respawn objects.", (args) =>
     {
       DataParameters pars = new(args, false);

@@ -4,7 +4,7 @@ public class ZonesRestoreCommand
 {
   public ZonesRestoreCommand()
   {
-    CommandWrapper.Register("zones_restore", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("zones_restore", FiltererParameters.GetAutoComplete("altbiomes", "locations", "chance", "start", "noEdges"));
     Helper.Command("zones_restore", "[...args] - Restores missing zone control objects.", (args) =>
     {
       FiltererParameters pars = new(args);

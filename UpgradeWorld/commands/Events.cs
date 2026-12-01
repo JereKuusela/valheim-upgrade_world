@@ -1,21 +1,14 @@
-using System.Collections.Generic;
-using System.Linq;
 namespace UpgradeWorld;
 
 public static class EventsCommands
 {
-  private static readonly Dictionary<string, System.Func<int, List<string>?>> Named = CreateNamed();
-  private static readonly List<string> Parameters = [.. FiltererParameters.Parameters.Concat(["id", "ignore"]).OrderBy(x => x)];
-
-  private static Dictionary<string, System.Func<int, List<string>?>> CreateNamed()
+  public static void Register(string name, params string[] extras)
   {
-    var named = FiltererParameters.GetAutoComplete();
+    var named = FiltererParameters.GetAutoComplete(["locations", "safeZones", "force", "pin", "noEdges", .. extras]);
     named["id"] = index => PersistentEvents.Names();
     named["ignore"] = index => PersistentEvents.Names();
-    return named;
+    FiltererParameters.Register(name, named, PersistentEvents.Names);
   }
-  public static void Register(string name) =>
-    CommandWrapper.Register(name, index => index == 0 ? PersistentEvents.Names() : Parameters, Named);
 }
 
 public class EventsListCommand
@@ -37,7 +30,7 @@ public class EventsRemoveCommand
 {
   public EventsRemoveCommand()
   {
-    EventsCommands.Register("events_remove");
+    EventsCommands.Register("events_remove", "start");
     Helper.Command("events_remove", "[id1,id2,...] [...args] - Removes persistent events with their objects. Events are selected by their center position.", (args) =>
     {
       IdParameters pars = new(args, false, false);

@@ -4,7 +4,7 @@ public class WorldCleanCommand
 {
   public WorldCleanCommand()
   {
-    CommandWrapper.Register("world_clean", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("world_clean", FiltererParameters.GetAutoComplete(FiltererParameters.CleanNames));
     Helper.Command("world_clean", "[...args] - Removes missing locations and objects.", (args) =>
     {
       FiltererParameters pars = new(args);

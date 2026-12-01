@@ -5,7 +5,9 @@ public class LocationsSwapCommand
 {
   public LocationsSwapCommand()
   {
-    LocationOperation.Register("locations_swap");
+    var named = DataParameters.GetAutoComplete("limit", "locations", "chance", "pin", "noEdges", "level", "filter");
+    named["id"] = index => LocationOperation.AllIds();
+    FiltererParameters.Register("locations_swap", named, LocationOperation.AllIds);
     Helper.Command("locations_swap", "[new id,id1,id2,...] [...args] - Swaps locations to a different one.", (args) =>
     {
       DataParameters pars = new(args, true, false);

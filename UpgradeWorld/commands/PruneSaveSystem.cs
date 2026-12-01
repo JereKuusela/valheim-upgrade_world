@@ -4,7 +4,7 @@ public class PruneSaveSystemCommand
 {
   public PruneSaveSystemCommand()
   {
-    CommandWrapper.Register("prune_savesystem", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("prune_savesystem", FiltererParameters.GetAutoComplete(FiltererParameters.CleanNames));
     Helper.Command("prune_savesystem", "[...args] - Removes objects and persistent events from non-generated zones (fix for old save system issues).", (args) =>
     {
       FiltererParameters pars = new(args);

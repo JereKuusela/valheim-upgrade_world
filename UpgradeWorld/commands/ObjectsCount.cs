@@ -3,11 +3,7 @@ public class ObjectsCountCommand
 {
   public ObjectsCountCommand()
   {
-    CommandWrapper.Register("objects_count", index =>
-    {
-      if (index == 0) return CommandWrapper.ObjectIds();
-      return CountParameters.Parameters;
-    }, CountParameters.GetAutoComplete());
+    FiltererParameters.Register("objects_count", CountParameters.GetAutoComplete([.. DataParameters.ObjectNames, "count"]), CommandWrapper.ObjectIds);
     Helper.Command("objects_count", "[id1,id2,...] [...args] - Counts objects.", (args) =>
     {
       CountParameters pars = new(args);

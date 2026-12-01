@@ -25,7 +25,6 @@ public class UpgradeWorld : BaseUnityPlugin
   {
     Executor.SetContext(this);
     CommandWrapper.Init();
-    FiltererParameters.Parameters.Sort();
   }
 
   private void SetupWatcher()
