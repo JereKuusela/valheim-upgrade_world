@@ -14,7 +14,7 @@ public class ListObjectPositions : EntityOperation
     if (prints.Count == 0) return WorldGenerator.instance.GetBiome(zdo.GetPosition()).ToString();
     return string.Join(" | ", prints.Select(print =>
     {
-      var split = Parse.Split(print);
+      var split = Parse.SplitWithEmpty(print);
       var type = split.Length > 1 ? split[1] : "";
       return DataHelper.GetData(zdo, split[0], type);
     }).ToList());

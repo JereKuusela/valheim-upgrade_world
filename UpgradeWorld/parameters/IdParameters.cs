@@ -23,9 +23,9 @@ public class IdParameters : FiltererParameters
     {
       var split = par.Split('=');
       var name = split[0];
-      if (name == "id")
+      if (name == "id" && split.Length > 1)
         Include = [.. split[1].Split(',')];
-      else if (name == "ignore")
+      else if (name == "ignore" && split.Length > 1)
         Ignore = [.. split[1].Split(',')];
       else continue;
       Unhandled.Remove(par);

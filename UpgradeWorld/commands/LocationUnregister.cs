@@ -1,5 +1,3 @@
-using Service;
-
 namespace UpgradeWorld;
 
 public class LocationUnregisterCommand
@@ -16,8 +14,7 @@ public class LocationUnregisterCommand
     Helper.Command("location_unregister", "[x,z,y=player position] - Removes location registration.", (args) =>
     {
       if (Helper.IsClient(args)) return;
-      var pos = Helper.GetPlayerPosition();
-      if (args.Length > 1) pos = Parse.VectorXZY(Parse.SplitWithEmpty(args[1]));
+      if (!Helper.TryGetPosition(args, 1, out var pos)) return;
       new UnregisterLocation(args.Context, pos);
     });
   }

@@ -88,6 +88,22 @@ public static class Helper
   }
   /// <summary>Returns the player's zone while also handling the server-side.</summary>
   public static Vector2s GetPlayerZone() => ZoneSystem.GetZone(GetPlayerPosition());
+  public static bool TryGetPosition(Terminal.ConsoleEventArgs args, int index, out Vector3 pos)
+  {
+    pos = GetPlayerPosition();
+    if (args.Length <= index) return true;
+    var pieces = Parse.Split(args[index], '=');
+    if (pieces.Length == 1 && pieces[0].ToLower() != "pos")
+      pos = Parse.VectorXZY(Parse.SplitWithEmpty(pieces[0]));
+    else if (pieces.Length > 1 && pieces[0].ToLower() == "pos")
+      pos = Parse.VectorXZY(Parse.SplitWithEmpty(pieces[1]));
+    else
+    {
+      Print(args.Context, "Error: Invalid position argument.");
+      return false;
+    }
+    return true;
+  }
   public static bool CheckUnhandled(Terminal.ConsoleEventArgs args, IEnumerable<string> extra, int handled = 0)
   {
     if (extra.Count() > handled)

@@ -15,9 +15,9 @@ public class VegetationIdParameters : FiltererParameters
     {
       var split = par.Split('=');
       var name = split[0];
-      if (name == "id")
+      if (name == "id" && split.Length > 1)
         Include.AddRange(Parse.SplitWithEmpty(split[1]).Select(id => id.Trim()));
-      else if (name == "ignore")
+      else if (name == "ignore" && split.Length > 1)
         Ignore.AddRange(Parse.SplitWithEmpty(split[1]).Select(id => id.Trim()));
       else continue;
       Unhandled.Remove(par);
