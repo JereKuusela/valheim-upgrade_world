@@ -1,7 +1,16 @@
 
+- v1.90
+  - Fixes unused and missing parameters in the command autocomplete. Thanks Zeall!
+  - Fixes `locations_list id=` not working. Thanks Zeall!
+  - Fixes `objects_count count=` not working. Thanks Zeall!
+  - Fixes `location_unregister pos=` not working. Thanks Zeall!
+  - Fixes errors missing for many missing or empty values. Thanks Zeall!
+
 - v1.89
   - Fixes unauthorized message showing every time the console is opened (when not admin). Thanks Zeall!
   - Fixes `print=`, `filter=` and `data=` not working with a numeric data key. Thanks Zeall!
+  - Fixes location resets causing nearby locations to slightly sink on single player. Thanks JPValheim!
+  - Fixes zone operation clean up in some cases unloading nearby zones. Thanks JPValheim!
   - Fixes progress not always being printed for longer operations.
 
 - v1.88
