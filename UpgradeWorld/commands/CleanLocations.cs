@@ -4,7 +4,7 @@ public class CleanLocationsCommand
 {
   public CleanLocationsCommand()
   {
-    CommandWrapper.Register("clean_locations", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("clean_locations", FiltererParameters.GetAutoComplete("limit", "locations", "chance", "start", "noEdges"));
     Helper.Command("clean_locations", "[...args] - Removes missing locations.", (args) =>
     {
       FiltererParameters pars = new(args);

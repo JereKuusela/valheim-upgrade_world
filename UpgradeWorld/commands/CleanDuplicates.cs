@@ -4,7 +4,7 @@ public class CleanDuplicatesCommand
 {
   public CleanDuplicatesCommand()
   {
-    CommandWrapper.Register("clean_duplicates", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("clean_duplicates", FiltererParameters.GetAutoComplete(FiltererParameters.CleanNames));
     Helper.Command("clean_duplicates", "[...args] - Removes duplicated objects.", (args) =>
     {
       FiltererParameters pars = new(args);

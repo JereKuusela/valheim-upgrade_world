@@ -96,34 +96,17 @@ public abstract class LocationOperation : ZoneOperation
   }
   private static readonly Dictionary<string, Func<int, List<string>?>> Extras = new()
   {
-    ["log"] = index => index == 0 ? CommandWrapper.Info("Output to log file instead of console.") : null,
+    ["log"] = index => CommandWrapper.Flag("log", "Outputs to the log file instead of the console"),
     ["explored"] = index => index == 0 ? ["true", "false"] : null,
   };
 
   /// <summary>Registers a command. Extras are optional named parameters: "log", "explored".</summary>
-  public static void Register(string name, params string[] extras)
+  public static void Register(string name, string[] names, params string[] extras)
   {
-    if (extras.Length == 0)
-    {
-      CommandWrapper.Register(name, AutoComplete, Named);
-      return;
-    }
-    var named = new Dictionary<string, Func<int, List<string>?>>(Named);
-    foreach (var extra in extras) named[extra] = Extras[extra];
-    var parameters = Parameters.Concat(extras).ToList();
-    CommandWrapper.Register(name, index => index == 0 ? AllIds() : parameters, named);
-  }
-  private static Dictionary<string, Func<int, List<string>?>> CreateNamed()
-  {
-    var named = FiltererParameters.GetAutoComplete();
-    named["id"] = index => AllIds();
+    var named = FiltererParameters.GetAutoComplete(names);
     named["ignore"] = index => AllIds();
-    return named;
+    foreach (var extra in extras) named[extra] = Extras[extra];
+    FiltererParameters.Register(name, named, AllIds);
   }
-
-  private static readonly Dictionary<string, Func<int, List<string>?>> Named = CreateNamed();
-
-  private static readonly List<string> Parameters = [.. FiltererParameters.Parameters.Concat(["id", "ignore"]).OrderBy(x => x)];
-  private static readonly Func<int, List<string>> AutoComplete = index => index == 0 ? AllIds() : Parameters;
 }
 

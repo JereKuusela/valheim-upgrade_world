@@ -4,7 +4,7 @@ public class CleanChestsCommand
 {
   public CleanChestsCommand()
   {
-    CommandWrapper.Register("clean_chests", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("clean_chests", FiltererParameters.GetAutoComplete(FiltererParameters.CleanNames));
     Helper.Command("clean_chests", "[...args] - Removes missing objects from chests.", (args) =>
     {
       FiltererParameters pars = new(args);

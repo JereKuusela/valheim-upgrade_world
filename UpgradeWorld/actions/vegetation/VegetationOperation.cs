@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace UpgradeWorld;
@@ -74,20 +73,11 @@ public abstract class VegetationOperation : ZoneOperation
     }
   }
 
-  public static void Register(string name)
+  public static void Register(string name, params string[] extras)
   {
-    CommandWrapper.Register(name, AutoComplete, Named);
-  }
-  private static Dictionary<string, Func<int, List<string>?>> CreateNamed()
-  {
-    var named = FiltererParameters.GetAutoComplete();
+    var named = FiltererParameters.GetAutoComplete(["altbiomes", "locations", "safeZones", "chance", "amount", "start", "force", "pin", "noEdges", .. extras]);
     named["id"] = index => AllIds();
     named["ignore"] = index => AllIds();
-    return named;
+    FiltererParameters.Register(name, named, AllIds);
   }
-
-  private static readonly Dictionary<string, Func<int, List<string>?>> Named = CreateNamed();
-
-  private static readonly List<string> Parameters = [.. FiltererParameters.Parameters.Concat(["id", "ignore"]).OrderBy(x => x)];
-  private static readonly Func<int, List<string>> AutoComplete = index => index == 0 ? AllIds() : Parameters;
 }

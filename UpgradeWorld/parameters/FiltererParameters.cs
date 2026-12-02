@@ -239,37 +239,43 @@ public class FiltererParameters
       str += "\nOnly locations" + LocationOperation.IdString(LocationIds);
     return str;
   }
-  public static List<string> Parameters = [
-    "clear", "terrain", "pos", "zone", "biomes", "altbiomes", "locations", "min", "minDistance", "max", "maxDistance", "distance", "start", "noEdges", "safeZones", "chance", "force"
-  ];
-  public static Dictionary<string, Func<int, List<string>?>> GetAutoComplete()
+  private static readonly string[] CommonNames = ["pos", "zone", "min", "minDistance", "max", "maxDistance", "distance", "biomes"];
+  private static readonly string[] OptionalNames = ["pos", "zone", "pin"];
+  public static readonly string[] CleanNames = ["limit", "locations", "chance", "start", "pin", "noEdges"];
+  public static readonly string[] ResetNames = ["altbiomes", "locations", "safeZones", "chance", "terrain", "clear", "start", "force", "pin", "noEdges"];
+  public static void Register(string command, Dictionary<string, Func<int, List<string>?>> named, Func<List<string>>? first = null)
+  {
+    var parameters = GetParameters(named);
+    CommandWrapper.Register(command, index => first != null && index == 0 ? first() : parameters, named);
+  }
+  public static List<string> GetParameters(Dictionary<string, Func<int, List<string>?>> named) =>
+    [.. named.Keys.Concat(OptionalNames.Where(named.ContainsKey).Select(name => name + "=")).OrderBy(name => name)];
+  public static Dictionary<string, Func<int, List<string>?>> GetAutoComplete(params string[] names) => Filter(CreateAutoComplete(), names);
+  protected static Dictionary<string, Func<int, List<string>?>> Filter(Dictionary<string, Func<int, List<string>?>> autoComplete, string[] names) =>
+    CommonNames.Concat(names).ToDictionary(name => name, name => autoComplete[name]);
+  protected static Dictionary<string, Func<int, List<string>?>> CreateAutoComplete()
   {
     return new() {
-      { "pos", index => CommandWrapper.XZ("pos", "Coordinates for the center point. Without coordinates, player's position is used. If not given, world center is used", index)},
-      { "limit", index => CommandWrapper.Info("limit=<color=yellow>amount</color> | Limits the amount of objects.")},
-      { "zone", index => CommandWrapper.XZ("zone" , "Indices for the center zone", index) },
+      { "pos", index => CommandWrapper.XZ("pos", "Coordinates for the center point. If not given, world center is used. Use without = to center on the player", index)},
+      { "limit", index => index == 0 ? CommandWrapper.Info("limit=<color=yellow>amount</color> | Limits the amount of objects.") : null },
+      { "zone", index => CommandWrapper.XZ("zone" , "Indices for the center zone. Use without = to center on the player's zone", index) },
       { "altbiomes", index => AltBiomeList.m_altBiomes.Select(biome => biome.m_name).ToList() },
-      { "biomes", index => Enum.GetNames(typeof(Heightmap.Biome)).ToList() },
+      { "biomes", index => Enum.GetNames(typeof(Heightmap.Biome)).Where(name => name != "None").ToList() },
       { "locations", index => LocationOperation.AllIds() },
       { "min", index => index == 0 ? CommandWrapper.Info("min=<color=yellow>meters or zones</color> | Minimum distance from the center point / zone.") : null },
       { "minDistance", index => index == 0 ? CommandWrapper.Info("minDistance=<color=yellow>meters or zones</color> | Minimum distance from the center point / zone.") : null },
       { "max", index => index == 0 ? CommandWrapper.Info("max=<color=yellow>meters or zones</color> | Maximum distance from the center point / zone.") : null },
       { "maxDistance", index => index == 0 ? CommandWrapper.Info("maxDistance=<color=yellow>meters or zones</color> | Maximum distance from the center point / zone.") : null },
-      { "safeZones", index => index == 0 ? CommandWrapper.Info("safezones=<color=yellow>amount</color> | The size of protected areas around player base structures.") : null },
-      { "chance", index => index == 0 ? CommandWrapper.Info("chance=<color=yellow>percentage</color> (from 0 to 100) | The chance of a single operation being done.") : null },
-      { "amount", index => index == 0 ? CommandWrapper.Info("amount=<color=yellow>number</color> | Multiplies the affected objects.") : null },
-      { "terrain", index => index == 0 ? CommandWrapper.Info("terrain=<color=yellow>meters</color> | Radius of reseted terrain.") : null },
+      { "safeZones", index => index == 0 ? CommandWrapper.Info("safeZones=<color=yellow>amount</color> | The size of protected areas around player base structures in zones (0 disables, 1 is one zone, 2 is 3x3 zones).") : null },
+      { "chance", index => index == 0 ? CommandWrapper.Info("chance=<color=yellow>percentage</color> (from 0 to 100) | The chance of a single operation being done. Values up to 1 are fractions.") : null },
+      { "amount", index => index == 0 ? CommandWrapper.Info("amount=<color=yellow>number</color> | Added to the vegetation amounts. When removing, chance of each object being removed (from 0 to 1).") : null },
+      { "terrain", index => index == 0 ? CommandWrapper.Info("terrain=<color=yellow>meters</color> | Radius of reset terrain.") : null },
       { "clear", index => index == 0 ? CommandWrapper.Info("clear=<color=yellow>meters</color> | Overrides the radius of removed objects.") : null },
       { "start", index => CommandWrapper.Flag("start", "Starts the operation instantly") },
       { "force", index => CommandWrapper.Flag("force", "Disables the player base detection") },
       { "pin", index => Enum.GetNames(typeof(Minimap.PinType)).ToList() },
-      { "noEdges", index => CommandWrapper.Flag("noedges", "Excludes zones with multiple biomes") },
-      { "distance", index => {
-          if (index == 0) return CommandWrapper.Info("distance=<color=yellow>min</color>,max | Minimum distance from the center point / zone.");
-          if (index == 1) return CommandWrapper.Info("distance=min,<color=yellow>max</color> | Maximum distance from the center point / zone.");
-          return null;
-        }
-      }
+      { "noEdges", index => CommandWrapper.Flag("noEdges", "Excludes zones with multiple biomes") },
+      { "distance", index => index == 0 ? CommandWrapper.Info("distance=<color=yellow>min-max</color> | Minimum and maximum distance from the center point / zone.") : null }
     };
   }
   public static System.Random random = new();

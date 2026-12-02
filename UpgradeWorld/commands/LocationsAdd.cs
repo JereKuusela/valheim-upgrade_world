@@ -4,7 +4,7 @@ public class LocationsAddCommand
 {
   public LocationsAddCommand()
   {
-    LocationOperation.Register("locations_add", "explored");
+    LocationOperation.Register("locations_add", FiltererParameters.ResetNames, "explored");
     Helper.Command("locations_add", "[id1,id2,...] [...args] - Adds missing locations to generated areas.", (args) =>
     {
       LocationIdParameters pars = new(args);

@@ -4,7 +4,7 @@ public class CleanDungeonsCommand
 {
   public CleanDungeonsCommand()
   {
-    CommandWrapper.Register("clean_dungeons", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("clean_dungeons", FiltererParameters.GetAutoComplete(FiltererParameters.CleanNames));
     Helper.Command("clean_dungeons", "[...args] - Optimizes old dungeons.", (args) =>
     {
       FiltererParameters pars = new(args);

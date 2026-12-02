@@ -8,10 +8,9 @@ public class ZonesGenerateCommand
 {
   public ZonesGenerateCommand()
   {
-    CommandWrapper.Register("zones_generate", index =>
-    {
-      return FiltererParameters.Parameters;
-    }, FiltererParameters.GetAutoComplete());
+    var named = FiltererParameters.GetAutoComplete("altbiomes", "locations", "chance", "start", "noEdges");
+    named["empty"] = index => CommandWrapper.Flag("empty", "Generates empty zones instantly");
+    FiltererParameters.Register("zones_generate", named);
     Helper.Command("zones_generate", "[...args] [empty] - Pre-generates areas without having to visit them.", (args) =>
     {
       FiltererParameters pars = new(args)

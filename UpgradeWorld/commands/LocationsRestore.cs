@@ -4,7 +4,7 @@ public class LocationsRestoreCommand
 {
   public LocationsRestoreCommand()
   {
-    LocationOperation.Register("locations_restore", "explored");
+    LocationOperation.Register("locations_restore", FiltererParameters.ResetNames, "explored");
     Helper.Command("locations_restore", "[id1,id2,...] [...args] - Moves locations to the places they would have in a fresh world.", (args) =>
     {
       LocationIdParameters pars = new(args);

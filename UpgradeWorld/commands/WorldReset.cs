@@ -4,10 +4,9 @@ public class WorldResetCommand
 {
   public WorldResetCommand()
   {
-    CommandWrapper.Register("world_reset", index =>
-    {
-      return FiltererParameters.Parameters;
-    }, FiltererParameters.GetAutoComplete());
+    var named = FiltererParameters.GetAutoComplete(FiltererParameters.ResetNames);
+    var parameters = FiltererParameters.GetParameters(named);
+    FiltererParameters.Register("world_reset", named);
     Helper.Command("world_reset", "[...args] - Resets zones and locations.", (args) =>
     {
       FiltererParameters pars = new(args);
@@ -17,6 +16,6 @@ public class WorldResetCommand
       Executor.AddOperation(new RemoveLocations(args.Context, [.. LocationOperation.AllIds()], pars), false);
       Executor.AddOperation(new DistributeLocations(args.Context, [.. LocationOperation.AllIds()], pars), false);
       Executor.AddOperation(new ResetZones(args.Context, pars), pars.Start);
-    }, () => FiltererParameters.Parameters);
+    }, () => parameters);
   }
 }

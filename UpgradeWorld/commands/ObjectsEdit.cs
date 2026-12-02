@@ -4,11 +4,7 @@ public class ObjectsEditCommand
 {
   public ObjectsEditCommand()
   {
-    CommandWrapper.Register("objects_edit", index =>
-    {
-      if (index == 0) return CommandWrapper.ObjectIds();
-      return DataParameters.Parameters;
-    }, DataParameters.GetAutoComplete());
+    FiltererParameters.Register("objects_edit", DataParameters.GetAutoComplete([.. DataParameters.ObjectNames, "start", "pin", "data"]), CommandWrapper.ObjectIds);
     Helper.Command("objects_edit", "[id1,id2,...] [...args] - Edits objects.", (args) =>
     {
       DataParameters pars = new(args, true);

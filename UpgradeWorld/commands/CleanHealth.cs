@@ -4,7 +4,7 @@ public class CleanHealthCommand
 {
   public CleanHealthCommand()
   {
-    CommandWrapper.Register("clean_health", index => FiltererParameters.Parameters, FiltererParameters.GetAutoComplete());
+    FiltererParameters.Register("clean_health", FiltererParameters.GetAutoComplete("limit", "locations", "chance", "start", "noEdges"));
     Helper.Command("clean_health", "[...args] - Removes excess health data from creatures and structures.", (args) =>
     {
       FiltererParameters pars = new(args);

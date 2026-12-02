@@ -4,11 +4,7 @@ public class ObjectsSwapCommand
 {
   public ObjectsSwapCommand()
   {
-    CommandWrapper.Register("objects_swap", index =>
-    {
-      if (index == 0) return CommandWrapper.ObjectIds();
-      return DataParameters.Parameters;
-    }, DataParameters.GetAutoComplete());
+    FiltererParameters.Register("objects_swap", DataParameters.GetAutoComplete([.. DataParameters.ObjectNames, "start", "pin"]), CommandWrapper.ObjectIds);
     Helper.Command("objects_swap", "[new id,id1,id2,...] [...args] - Swaps objects to a different one.", (args) =>
     {
       DataParameters pars = new(args, true);
