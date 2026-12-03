@@ -10,6 +10,7 @@ public class LocationIdParameters : FiltererParameters
   private readonly List<string> Ignore = [];
   public HashSet<string> Ids = [];
   public bool Log = false;
+  internal bool RequireId = true;
   public LocationIdParameters(FiltererParameters pars) : base(pars)
   {
   }
@@ -31,7 +32,10 @@ public class LocationIdParameters : FiltererParameters
       Unhandled.Remove(par);
     }
   }
-  public override IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) => base.FilterLocations(locations).Where(location => Zones.MatchesExplored(ZoneSystem.GetZone(location.m_position), Explored));
+  public override IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) =>
+    base.FilterLocations(locations.Where(location => Helper.LocationName(location.m_location) is { Length: > 0 } name &&
+      !Ignore.Any(pattern => Helper.IsIncluded(pattern, name)) &&
+      Zones.MatchesExplored(ZoneSystem.GetZone(location.m_position), Explored)));
   public override bool Valid(Terminal terminal)
   {
     Include.AddRange(Unhandled.SelectMany(kvp => Parse.Split(kvp)));
@@ -49,6 +53,7 @@ public class LocationIdParameters : FiltererParameters
       Helper.Print(terminal, ServerExecution.User, $"Error: Location id {string.Join(", ", invalidIgnores)} not recognized.");
       return false;
     }
+    if (!RequireId && Include.Count == 0) return true;
     Ids = LocationOperation.Ids(Include, Ignore);
     if (Ids.Count == 0)
     {

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using UnityEngine;
 namespace UpgradeWorld;
 ///<summary>Destroys given locations.</summary>
 public class RemoveLocations : ExecutedOperation
@@ -10,92 +11,60 @@ public class RemoveLocations : ExecutedOperation
   readonly FiltererParameters Args;
   public RemoveLocations(Terminal context, HashSet<string> ids, FiltererParameters args) : base(context, args.Pin)
   {
-    Args = new(args)
-    {
-      TargetZones = TargetZones.All
-    };
+    Args = new(args);
     Ids = ids;
   }
-  protected override void OnStart()
-  {
-    if (Args.SafeZones == 0) return;
-    PlayerBaseFilterer filterer = new(Args.SafeZones);
-    filterer.CalculateExcluded();
-  }
-  private int RemoveSpawned()
-  {
-    var zs = ZoneSystem.instance;
-    var zdos = ZDOMan.instance.m_objectsByID.Values.Where(zdo => LocationProxyHash == zdo.m_prefab);
-    zdos = Args.FilterZdos(zdos, true).Where(zdo => Zones.MatchesExplored(ZoneSystem.GetZone(zdo.GetPosition()), Args.Explored));
-    var removed = 0;
-    foreach (var zdo in zdos)
-    {
-      var zone = ZoneSystem.GetZone(zdo.GetPosition());
-      var name = "???";
-      if (zs.m_locationsByHash.TryGetValue(zdo.GetInt(LocationHash), out var location))
-      {
-        name = location.m_prefab.name;
-        if (!Ids.Contains(name)) continue;
-        var clearRadius = location.m_exteriorRadius;
-        if (Args.ObjectReset.HasValue) clearRadius = Args.ObjectReset.Value;
-        AddPin(zdo.GetPosition());
-        Helper.ClearZDOsWithinDistance(zone, zdo.GetPosition(), clearRadius);
-      }
-      Helper.RemoveZDO(zdo);
-      removed++;
-      zs.m_locationInstances.Remove(zone);
-      if (Settings.Verbose)
-        Print($"Location {name} removed at {zone}.");
-    }
-    var toRemove = zs.m_locationInstances.Where(kvp => Zones.MatchesExplored(kvp.Key, Args.Explored) && Args.FilterPosition(kvp.Value.m_position, true)).ToList();
-    foreach (var kvp in toRemove)
-    {
-      if (!Args.Roll()) continue;
-      var zone = kvp.Key;
-      var location = kvp.Value.m_location;
-      var name = location.m_prefab.name;
-      if (Ids.Count > 0 && !Ids.Contains(name)) continue;
-      var clearRadius = location.m_exteriorRadius;
-      if (Args.ObjectReset.HasValue) clearRadius = Args.ObjectReset.Value;
-      Helper.ClearZDOsWithinDistance(zone, kvp.Value.m_position, clearRadius);
-      AddPin(kvp.Value.m_position);
-      var resetRadius = Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset;
-      ResetTerrain.Execute(kvp.Value.m_position, resetRadius);
-      removed++;
-      zs.m_locationInstances.Remove(zone);
-      if (Settings.Verbose)
-        Print($"Location {name} removed at {zone}.");
-    }
-    return removed;
-
-  }
-  private int RemoveNotSpawned()
-  {
-    var zs = ZoneSystem.instance;
-    var filterers = FiltererFactory.Create(Args);
-    filterers = [.. filterers, new LocationFilterer(Ids, false)];
-    List<string> messages = [];
-    Args.TargetZones = TargetZones.All;
-    var notSpawnedZones = filterers.Aggregate(Zones.GetZones(Args), (zones, filterer) => filterer.FilterZones(zones, ref messages));
-    var removed = 0;
-    foreach (var zone in notSpawnedZones)
-    {
-      if (!Zones.MatchesExplored(zone, Args.Explored)) continue;
-      if (!zs.m_locationInstances.TryGetValue(zone, out var location)) continue;
-      removed++;
-      AddPin(location.m_position);
-      if (Settings.Verbose)
-        Print("Location " + location.m_location.m_prefab.name + " removed at " + zone.ToString());
-      zs.m_locationInstances.Remove(zone);
-    }
-    return removed;
-  }
-
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
-    var removed = RemoveSpawned() + RemoveNotSpawned();
+    var zs = ZoneSystem.instance;
+    var proxies = ZDOMan.instance.m_objectsByID.Values.Where(IsLiveLocationProxy)
+      .ToLookup(zdo => ZoneSystem.GetZone(zdo.GetPosition()));
+    var zones = zs.m_locationInstances.Keys.Union(proxies.Select(group => group.Key))
+      .Where(zone => Zones.MatchesExplored(zone, Args.Explored)).ToArray();
+    if (Args.AltBiomes.Count > 0)
+    {
+      List<string> messages = [];
+      zones = new AltBiomeFilterer(Args.AltBiomes).FilterZones(zones, ref messages);
+    }
+    var removed = 0;
+    foreach (var zone in zones)
+    {
+      zs.m_locationInstances.TryGetValue(zone, out var instance);
+      var location = instance.m_location;
+      var matching = location != null && proxies.Contains(zone) ? proxies[zone].ToLookup(zdo => MatchesLocationProxy(zdo, instance)) : null;
+      foreach (var proxy in matching?[false] ?? proxies[zone])
+      {
+        var definition = zs.GetLocation(GetProxyLocationHash(proxy));
+        if (Remove(zone, proxy.GetPosition(), definition, [proxy])) removed++;
+      }
+      if (location == null || !Helper.IsCurrentLocation(zone, instance) ||
+        !Remove(zone, instance.m_position, location, matching?[true] ?? [])) continue;
+      if (Helper.IsCurrentLocation(zone, instance)) Helper.UnregisterLocation(zone, out _);
+      removed++;
+    }
     Print($"Removed {removed} locations.");
     yield break;
+  }
+
+  private bool Remove(Vector2s zone, Vector3 position, ZoneSystem.ZoneLocation? location, IEnumerable<ZDO> proxies)
+  {
+    var name = Helper.LocationName(location);
+    if (Ids.Count > 0 && !Ids.Contains(name)) return false;
+    if (!Args.FilterPosition(position, false) || PlayerBaseFilterer.HasBase(zone, Args.SafeZones) || !Args.Roll()) return false;
+    var pending = PendingRemovals;
+    var isProtected = PlayerBaseFilterer.Protection(Args.SafeZones);
+    if (location != null)
+    {
+      Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectReset ?? location.m_exteriorRadius, location.m_interiorRadius > 0f,
+        removeProxy: null, pending: pending, isProtected: isProtected);
+      if (Args.TerrainReset != 0f || !proxies.Any())
+        ResetTerrain.Execute(position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, pending, isProtected);
+      AddPin(position);
+    }
+    foreach (var proxy in proxies) Helper.RemoveZDO(proxy, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
+    if (Settings.Verbose)
+      Print($"Location {(name.Length > 0 ? name : "???")} removed at {zone}.");
+    return true;
   }
 
   protected override string OnInit()

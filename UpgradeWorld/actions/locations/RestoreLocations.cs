@@ -1,7 +1,9 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using SoftReferenceableAssets;
 using UnityEngine;
 namespace UpgradeWorld;
 ///<summary>Moves given locations to the positions of a freshly generated world.</summary>
@@ -9,7 +11,7 @@ public class RestoreLocations : ExecutedOperation
 {
   readonly HashSet<string> Ids;
   readonly FiltererParameters Args;
-  readonly bool Explored;
+  internal readonly Dictionary<Vector2s, ZoneSystem.LocationInstance> LocationsToSpawn = [];
   int Added = 0;
   int Moved = 0;
   int Removed = 0;
@@ -19,86 +21,102 @@ public class RestoreLocations : ExecutedOperation
   public RestoreLocations(Terminal context, HashSet<string> ids, FiltererParameters args, bool explored) : base(context, args.Pin)
   {
     Ids = ids;
-    Explored = explored;
-    Args = new(args)
-    {
-      TargetZones = TargetZones.All,
-      Explored = explored ? null : false
-    };
-  }
-
-  protected override void OnStart()
-  {
-    new PlayerBaseFilterer(Args.SafeZones).CalculateExcluded();
+    Args = new(args) { Explored = explored ? null : false };
   }
 
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
     var zs = ZoneSystem.instance;
-    var old = new Dictionary<Vector2s, ZoneSystem.LocationInstance>(zs.m_locationInstances);
-    var done = false;
-    try
+    var before = new Dictionary<Vector2s, ZoneSystem.LocationInstance>(zs.m_locationInstances);
+    var temporary = new TemporaryRegistry(zs);
+    var allowedZones = Zones.GetAllZones().ToHashSet();
+    // Same order and filtering as the vanilla generation.
+    IEnumerable<ZoneSystem.ZoneLocation> Definitions() => zs.m_locations.Where(Helper.IsValid)
+      .Where(loc => loc.m_enable && loc.m_quantity != 0);
+    var ordered = Definitions().OrderByDescending(loc => loc.m_prioritized).ToList();
+    var targets = ordered.Where(Requested).ToHashSet();
+    Print("Generating a temporary location registry. This may take a while...");
+    var useLpa = LPA.IsAvailable();
+    if (useLpa)
+      yield return temporary.Run(LPA.RunCustomPlacement(ordered.ToDictionary(loc => loc, loc => loc.m_quantity), allowedZones));
+    else
     {
-      Rebuild([]);
-      DistributeLocations.AllowedZones = [.. Zones.GetAllZones()];
-      // Same order and filtering as the vanilla generation.
-      var ordered = zs.m_locations
-        .Where(Helper.IsValid)
-        .Where(loc => loc.m_enable && loc.m_quantity != 0)
-        .OrderByDescending(loc => loc.m_prioritized)
-        .ToList();
-      Print("Generating a temporary location registry. This may take a while...");
-      if (LPA.IsAvailable())
-        yield return LPA.RunCustomPlacement(ordered.ToDictionary(loc => loc, loc => loc.m_quantity), DistributeLocations.AllowedZones);
-      else
+      foreach (var location in ordered)
+        yield return temporary.Run(DistributeLocations.GenerateLocationsTimeSliced(this, location, sw, allowedZones));
+    }
+    if (Hud.instance)
+      Hud.instance.m_loadingIndicator.SetShowProgress(false);
+    if (!targets.SetEquals(Definitions().Where(Requested)))
+    {
+      Print("Location definitions changed. Run locations_restore again.");
+      yield break;
+    }
+    if (useLpa)
+    {
+      foreach (var entry in temporary.Locations.Where(entry => Requested(entry.Value.m_location) &&
+        !targets.Contains(entry.Value.m_location)).ToArray())
       {
-        foreach (var location in ordered)
-          yield return DistributeLocations.GenerateLocationsTimeSliced(this, location, sw);
+        var instance = entry.Value;
+        if (LPA.FindOriginal(instance.m_location, targets) is not { } original)
+        {
+          Print($"Could not identify the original location definition for {instance.m_location.m_prefab.name}.");
+          yield break;
+        }
+        instance.m_location = original;
+        temporary.Locations[entry.Key] = instance;
       }
-      if (Hud.instance)
-        Hud.instance.m_loadingIndicator.SetShowProgress(false);
-      var fresh = new Dictionary<Vector2s, ZoneSystem.LocationInstance>(zs.m_locationInstances);
-      // Filters that depend on the registry must see the old one.
-      zs.m_locationInstances = new(old);
-      var merged = Merge(old, fresh);
-      Rebuild(merged);
-      done = true;
     }
-    finally
-    {
-      if (!done) Rebuild(old);
-    }
+    ApplyChanges(temporary.Locations, before);
   }
 
-  private Dictionary<Vector2s, ZoneSystem.LocationInstance> Merge(Dictionary<Vector2s, ZoneSystem.LocationInstance> old, Dictionary<Vector2s, ZoneSystem.LocationInstance> fresh)
+  private bool Requested(ZoneSystem.ZoneLocation? location) => Ids.Contains(Helper.LocationName(location));
+
+  private void ApplyChanges(Dictionary<Vector2s, ZoneSystem.LocationInstance> fresh, Dictionary<Vector2s, ZoneSystem.LocationInstance> before)
   {
     var zs = ZoneSystem.instance;
-    var merged = new Dictionary<Vector2s, ZoneSystem.LocationInstance>(old);
-    var zones = old.Where(kvp => Ids.Contains(kvp.Value.m_location.m_prefab.name)).Select(kvp => kvp.Key)
-      .Concat(fresh.Where(kvp => Ids.Contains(kvp.Value.m_location.m_prefab.name)).Select(kvp => kvp.Key))
-      .Distinct().ToList();
+    var live = zs.m_locationInstances;
+    var zones = live.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key)
+      .Concat(fresh.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key))
+      .Distinct().ToArray();
+    if (Args.AltBiomes.Count > 0)
+    {
+      List<string> messages = [];
+      zones = new AltBiomeFilterer(Args.AltBiomes).FilterZones(zones, ref messages);
+    }
     foreach (var zone in zones)
     {
-      if (!Explored && zs.m_generatedZones.Contains(zone)) continue;
-      var hasOld = old.TryGetValue(zone, out var oldInstance);
+      var generated = zs.m_generatedZones.Contains(zone);
+      if (Args.Explored == false && generated) continue;
+      var hasOld = zs.m_locationInstances.TryGetValue(zone, out var oldInstance);
+      if (hasOld != before.TryGetValue(zone, out var previous) || hasOld && !oldInstance.Equals(previous)) continue;
       var hasFresh = fresh.TryGetValue(zone, out var freshInstance);
-      var oldTarget = hasOld && Ids.Contains(oldInstance.m_location.m_prefab.name);
-      var freshTarget = hasFresh && Ids.Contains(freshInstance.m_location.m_prefab.name);
-      if (oldTarget && !Args.FilterPosition(oldInstance.m_position, true)) continue;
-      if (freshTarget && !Args.FilterPosition(freshInstance.m_position, true)) continue;
-      if (oldTarget && freshTarget && oldInstance.m_location == freshInstance.m_location && Utils.DistanceXZ(oldInstance.m_position, freshInstance.m_position) < 1f) continue;
-      if (hasOld && oldInstance.m_placed && !Explored)
+      var oldTarget = hasOld && Requested(oldInstance.m_location);
+      var freshTarget = hasFresh && Requested(freshInstance.m_location);
+      if (!oldTarget && !freshTarget) continue;
+      if (hasOld && !Args.FilterPosition(oldInstance.m_position, false)) continue;
+      if (freshTarget && (!zs.m_locations.Contains(freshInstance.m_location) ||
+        !Helper.IsLocationAvailable(freshInstance.m_location) || !Args.FilterPosition(freshInstance.m_position, false))) continue;
+      var unchanged = oldTarget && freshTarget && oldInstance.m_location == freshInstance.m_location &&
+        Utils.DistanceXZ(oldInstance.m_position, freshInstance.m_position) < 1f;
+      if (unchanged && (oldInstance.m_placed || !generated)) continue;
+      if (hasOld && oldInstance.m_placed && Args.Explored == false)
       {
         if (freshTarget) Skipped++;
         continue;
       }
+      if (PlayerBaseFilterer.HasBase(zone, Args.SafeZones)) continue;
       if (!Args.Roll()) continue;
-      if (hasOld && oldInstance.m_placed)
-        RemoveObjects(zone, oldInstance);
+      if (unchanged)
+      {
+        LocationsToSpawn[zone] = oldInstance;
+        continue;
+      }
+      if (hasOld && oldInstance.m_placed && oldInstance.m_location != null && !RemoveObjects(zone, oldInstance)) continue;
       if (freshTarget)
       {
         freshInstance.m_placed = false;
-        merged[zone] = freshInstance;
+        Helper.SetLocation(zone, freshInstance.m_location, freshInstance.m_position, false);
+        if (generated) LocationsToSpawn[zone] = freshInstance;
         AddPin(freshInstance.m_position);
         if (!hasOld) Added++;
         else if (oldTarget) Moved++;
@@ -108,36 +126,23 @@ public class RestoreLocations : ExecutedOperation
       }
       else
       {
-        merged.Remove(zone);
+        Helper.UnregisterLocation(zone, out _);
         AddPin(oldInstance.m_position);
         Removed++;
         if (Settings.Verbose)
-          Print($"Location {oldInstance.m_location.m_prefab.name} removed at {zone}.");
+          Print($"Location {Helper.LocationName(oldInstance.m_location)} removed at {zone}.");
       }
     }
-    return merged;
   }
 
-  private void RemoveObjects(Vector2s zone, ZoneSystem.LocationInstance instance)
+  private bool RemoveObjects(Vector2s zone, ZoneSystem.LocationInstance instance)
   {
     var location = instance.m_location;
-    var radius = Args.ObjectReset ?? location.m_exteriorRadius;
-    var proxy = Helper.GetZDOs(zone)?.FirstOrDefault(zdo => zdo.m_prefab == LocationProxyHash && zdo.GetInt(LocationHash) == location.Hash);
-    Helper.ClearZDOsWithinDistance(zone, proxy?.GetPosition() ?? instance.m_position, radius);
-    if (proxy != null) Helper.RemoveZDO(proxy);
-    ResetTerrain.Execute(instance.m_position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset);
-  }
-
-  // Also resets the vanilla lookup caches, which are used by the generation.
-  private static void Rebuild(Dictionary<Vector2s, ZoneSystem.LocationInstance> instances)
-  {
-    var zs = ZoneSystem.instance;
-    zs.m_locationInstances = [];
-    zs.m_locationIDCache.Clear();
-    zs.m_locationGroupCache.Clear();
-    zs.m_locationMaxGroupCache.Clear();
-    foreach (var instance in instances.Values)
-      zs.RegisterLocation(instance.m_location, instance.m_position, instance.m_placed);
+    var isProtected = PlayerBaseFilterer.Protection(Args.SafeZones);
+    ClearLocation(zone, instance, Args.ObjectReset ?? location.m_exteriorRadius, isProtected);
+    if (!Helper.IsCurrentLocation(zone, instance)) return false;
+    ResetTerrain.Execute(instance.m_position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, PendingRemovals, isProtected);
+    return Helper.IsCurrentLocation(zone, instance);
   }
 
   protected override void OnEnd()
@@ -150,5 +155,46 @@ public class RestoreLocations : ExecutedOperation
   protected override string OnInit()
   {
     return Args.Print($"Restore locations{LocationOperation.IdString(Ids)} to their original places in");
+  }
+
+  private sealed class TemporaryRegistry(ZoneSystem zs)
+  {
+    public Dictionary<Vector2s, ZoneSystem.LocationInstance> Locations = [];
+    private Dictionary<AssetID, List<ZoneSystem.LocationInstance>> ids = [];
+    private Dictionary<string, List<ZoneSystem.LocationInstance>> groups = [];
+    private Dictionary<string, List<ZoneSystem.LocationInstance>> maxGroups = [];
+
+    public IEnumerator Run(IEnumerator generation)
+    {
+      try
+      {
+        while (true)
+        {
+          object? current;
+          Swap();
+          try
+          {
+            if (!generation.MoveNext()) yield break;
+            current = generation.Current;
+          }
+          finally { Swap(); }
+          yield return current is IEnumerator child ? Run(child) : current;
+        }
+      }
+      finally
+      {
+        Swap();
+        try { (generation as IDisposable)?.Dispose(); }
+        finally { Swap(); }
+      }
+    }
+
+    private void Swap()
+    {
+      (zs.m_locationInstances, Locations) = (Locations, zs.m_locationInstances);
+      (zs.m_locationIDCache, ids) = (ids, zs.m_locationIDCache);
+      (zs.m_locationGroupCache, groups) = (groups, zs.m_locationGroupCache);
+      (zs.m_locationMaxGroupCache, maxGroups) = (maxGroups, zs.m_locationMaxGroupCache);
+    }
   }
 }
