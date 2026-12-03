@@ -10,31 +10,23 @@ namespace UpgradeWorld;
 // Distributes given location ids to already generated zones
 public class DistributeLocations : ExecutedOperation
 {
-  private readonly string[] Ids = [];
+  private readonly HashSet<string> RequestedIds;
+  private HashSet<string> Ids = [];
   public float Chance = 1f;
   public int Added = 0;
   private int Total = 0;
-  public static HashSet<Vector2s> AllowedZones = [];
-  private readonly Dictionary<string, int> Counts = [];
-  private readonly bool? Explored;
+  private readonly FiltererParameters Args;
+  internal readonly Dictionary<Vector2s, ZoneSystem.LocationInstance> LocationsToSpawn = [];
+  [ThreadStatic] private static DistributeLocations? Allocating;
+  private readonly Dictionary<Vector2s, ZoneSystem.LocationInstance> Allocations = [];
   public DistributeLocations(Terminal context, HashSet<string> ids, FiltererParameters args, bool? explored = null) : base(context, args.Pin)
   {
-    Ids = [.. ZoneSystem.instance.m_locations
-        .Where(Helper.IsValid)
-        .Where(loc => ids.Contains(loc.m_prefab.name))
-        .Where(loc => loc.m_enable && loc.m_quantity != 0)
-        .Where(loc => (loc.m_biome & args.BiomeMask) != Heightmap.Biome.None)
-        .OrderByDescending(loc => loc.m_prioritized)
-        .Select(loc => loc.m_prefab.name)];
-    if (Ids.Length == 0)
-    {
-      Print("Error: No valid location ids.");
-      return;
-    }
+    RequestedIds = ids;
     Chance = args.Chance;
-    Explored = explored;
-    args = new(args)
+    Args = new(args)
     {
+      Chance = 1f,
+      Explored = explored,
       TargetZones = explored switch
       {
         true => TargetZones.Generated,
@@ -42,92 +34,93 @@ public class DistributeLocations : ExecutedOperation
         _ => TargetZones.All
       }
     };
-    var filterers = FiltererFactory.Create(args);
-    List<string> messages = [];
-    AllowedZones = [.. filterers.Aggregate(Zones.GetZones(args), (zones, filterer) => filterer.FilterZones(zones, ref messages)).Distinct()];
   }
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
-    if (Ids.Length == 0)
+    var zs = ZoneSystem.instance;
+    var locations = zs.m_locations.Where(Helper.IsValid)
+      .Where(loc => RequestedIds.Contains(loc.m_prefab.name) && loc.m_enable && loc.m_quantity != 0 &&
+        (loc.m_biome & Args.BiomeMask) != Heightmap.Biome.None)
+      .Distinct().OrderByDescending(loc => loc.m_prioritized).ToArray();
+    if (locations.Length == 0)
     {
       Print("No locations to generate.");
       yield break;
     }
-    ClearNotSpawned(Ids);
+    Ids = locations.Select(loc => loc.m_prefab.name).ToHashSet();
+    Total = Count();
+    if (Args.SafeZones > 0) PlayerBaseFilterer.Refresh(Args.SafeZones);
+    List<string> messages = [];
+    var allowedZones = FiltererFactory.Create(Args).Aggregate(Zones.GetZones(Args),
+      (zones, filterer) => filterer.FilterZones(zones, ref messages)).ToHashSet();
+    if (allowedZones.Count == 0) yield break;
+    ClearNotSpawned(allowedZones);
+    foreach (var entry in UnplacedLocations(allowedZones))
+      Allocations[entry.Key] = entry.Value;
 
-    var zs = ZoneSystem.instance;
-
-
-    // If LPA is present, hand spatial allocation to it otherwise run UW's own generation loop. 
-    if (LPA.IsAvailable())
+    var useLpa = LPA.IsAvailable();
+    if (useLpa)
     {
       Print("LPA detected. Handing off spatial allocation.");
-      var lpaRequests = new Dictionary<ZoneSystem.ZoneLocation, int>();
-      foreach (var id in Ids)
-      {
-        foreach (var location in zs.m_locations.Where(loc => Helper.IsValid(loc) && loc.m_prefab.name == id))
-        {
-          lpaRequests[location] = location.m_quantity;
-        }
-      }
-      if (lpaRequests.Count > 0)
-      {
-        yield return LPA.RunCustomPlacement(lpaRequests, AllowedZones);
-      }
+      yield return CapturePlacements(LPA.RunCustomPlacement(locations.ToDictionary(loc => loc, loc => loc.m_quantity), allowedZones));
     }
     else
     {
-      var counter = 0;
-      foreach (var id in Ids)
+      foreach (var location in locations)
       {
-        counter += 1;
-        var locations = zs.m_locations.Where(location => Helper.IsValid(location) && location.m_prefab.name == id).ToArray();
-        if (locations.Length == 0)
-          continue;
-        Print($"Generating locations {id}. This may take a while...");
-        foreach (var location in locations)
-          yield return GenerateLocationsTimeSliced(this, location, sw);
+        Print($"Generating locations {location.m_prefab.name}. This may take a while...");
+        yield return CapturePlacements(GenerateLocationsTimeSliced(this, location, sw, allowedZones, Args.SafeZones));
       }
     }
 
-    // Post-processing should be identical for both paths.
-    foreach (var id in Ids)
+    foreach (var entry in UnplacedLocations(allowedZones).ToArray())
     {
-      var before = Counts.TryGetValue(id, out var count) ? count : 0;
-      if (Chance < 1f)
+      if (!Allocations.TryGetValue(entry.Key, out var allocation) || !Helper.IsCurrentLocation(entry.Key, allocation)) continue;
+      if (Chance < 1f && FiltererParameters.random.NextDouble() >= Chance)
       {
-        zs.m_locationInstances = zs.m_locationInstances
-          .Where(kvp => kvp.Value.m_placed || kvp.Value.m_location.m_prefab.name != id || FiltererParameters.random.NextDouble() < Chance)
-          .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+        Helper.UnregisterLocation(entry.Key, out _);
+        continue;
       }
-      var unplaced = zs.m_locationInstances.Where(kvp => kvp.Value.m_location.m_prefab.name == id && !kvp.Value.m_placed).ToList();
-      foreach (var kvp in unplaced) AddPin(kvp.Value.m_position);
-      Total += Count(id);
-      Added += Total - before;
+      if (useLpa && !zs.m_locations.Contains(allocation.m_location))
+      {
+        var original = LPA.FindOriginal(allocation.m_location, locations);
+        if (original == null || !zs.m_locations.Contains(original))
+        {
+          Helper.UnregisterLocation(entry.Key, out _);
+          continue;
+        }
+        allocation.m_location = original;
+        Helper.SetLocation(entry.Key, original, allocation.m_position, false);
+      }
+      AddPin(allocation.m_position);
+      if (zs.IsZoneGenerated(entry.Key)) LocationsToSpawn[entry.Key] = allocation;
     }
+    var total = Count();
+    Added = total - Total;
+    Total = total;
 
     // Needed to indicate end of generation for some mods.
     if (Hud.instance)
       Hud.instance.m_loadingIndicator.SetShowProgress(false);
   }
-  private void ClearNotSpawned(string[] ids)
+  private IEnumerable<KeyValuePair<Vector2s, ZoneSystem.LocationInstance>> UnplacedLocations(HashSet<Vector2s> allowedZones) =>
+    ZoneSystem.instance.m_locationInstances.Where(entry => !entry.Value.m_placed && allowedZones.Contains(entry.Key) &&
+      Ids.Contains(Helper.LocationName(entry.Value.m_location)));
+
+  private void ClearNotSpawned(HashSet<Vector2s> allowedZones)
   {
-    Counts.Clear();
-    foreach (var id in ids)
-      Counts[id] = Count(id);
     var zs = ZoneSystem.instance;
-    zs.m_locationInstances = zs.m_locationInstances.Where(kvp => kvp.Value.m_placed || !Counts.ContainsKey(kvp.Value.m_location.m_prefab.name) || (Explored.HasValue && !AllowedZones.Contains(kvp.Key))).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+    var zones = UnplacedLocations(allowedZones).Select(entry => entry.Key).ToArray();
+    foreach (var zone in zones)
+      Helper.UnregisterLocation(zone, out _);
     // Better Continents adds its own locations after ClearNonPlacedLocations is called.
     // So a workaround is to make a dummy call.
+    var wasSkipping = DummyClearNonPlacedLocations.Skip;
     DummyClearNonPlacedLocations.Skip = true;
-    zs.ClearNonPlacedLocations();
-    DummyClearNonPlacedLocations.Skip = false;
+    try { zs.ClearNonPlacedLocations(); }
+    finally { DummyClearNonPlacedLocations.Skip = wasSkipping; }
   }
-  private int Count(string id)
-  {
-    var zs = ZoneSystem.instance;
-    return zs.m_locationInstances.Count(kvp => kvp.Value.m_location.m_prefab.name == id);
-  }
+  private int Count() => ZoneSystem.instance.m_locationInstances.Values.Count(instance => Ids.Contains(Helper.LocationName(instance.m_location)));
   protected override void OnEnd()
   {
     if (Added >= 0)
@@ -139,17 +132,85 @@ public class DistributeLocations : ExecutedOperation
 
   protected override string OnInit()
   {
-    return $"Generate locations{LocationOperation.IdString(Ids)}{(Explored.HasValue ? " in " + FiltererParameters.ZonesText(Explored) : "")}.";
+    return $"Generate locations{LocationOperation.IdString(RequestedIds)}{(Args.Explored.HasValue ? " in " + FiltererParameters.ZonesText(Args.Explored) : "")}.";
+  }
+
+  private IEnumerator CapturePlacements(IEnumerator operation)
+  {
+    using var cleanup = operation as IDisposable;
+    while (true)
+    {
+      object? current;
+      var previous = Allocating;
+      Allocating = this;
+      try
+      {
+        if (!operation.MoveNext()) yield break;
+        current = operation.Current;
+      }
+      finally
+      {
+        Allocating = previous;
+      }
+      yield return current is IEnumerator nested ? CapturePlacements(nested) : current;
+    }
+  }
+
+  [HarmonyPatch(typeof(ZoneSystem), nameof(ZoneSystem.RegisterLocation))]
+  private static class TrackRegistration
+  {
+    private static void Prefix(ZoneSystem __instance, Vector3 __1, out DistributeLocations? __state)
+    {
+      __state = Allocating ?? Executor.GetOperations().FirstOrDefault() as DistributeLocations;
+      if (__state != null && __instance.m_locationInstances.ContainsKey(ZoneSystem.GetZone(__1)))
+        __state = null;
+    }
+
+    private static void Postfix(ZoneSystem __instance, ZoneSystem.ZoneLocation __0, Vector3 __1, DistributeLocations? __state)
+    {
+      if (__state == null) return;
+      var zone = ZoneSystem.GetZone(__1);
+      if (!__instance.m_locationInstances.TryGetValue(zone, out var instance) ||
+        instance.m_location != __0 || !instance.m_position.Equals(__1)) return;
+      if (__state == Allocating && !instance.m_placed)
+        __state.Allocations[zone] = instance;
+      else
+        __state.Allocations.Remove(zone);
+    }
+  }
+
+  internal static IEnumerator GenerateLocationsTimeSliced(BaseOperation op, ZoneSystem.ZoneLocation location,
+    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones, int safeZones = 0)
+  {
+    var seed = WorldGenerator.instance.GetSeed() + location.m_prefab.name.GetStableHashCode();
+    using var generation = GenerateLocations(op, location, timeSliceStopwatch, allowedZones, safeZones);
+    UnityEngine.Random.State? placementState = null;
+    while (true)
+    {
+      var state = UnityEngine.Random.state;
+      try
+      {
+        if (placementState.HasValue)
+          UnityEngine.Random.state = placementState.Value;
+        else
+          UnityEngine.Random.InitState(seed);
+        if (!generation.MoveNext()) yield break;
+        placementState = UnityEngine.Random.state;
+      }
+      finally
+      {
+        UnityEngine.Random.state = state;
+      }
+      yield return generation.Current;
+    }
   }
 
   // Copy of vanilla (keep in sync) using AllowedZones instead of IsZoneGenerated and different logging.
-  internal static IEnumerator GenerateLocationsTimeSliced(BaseOperation op, ZoneSystem.ZoneLocation location, Stopwatch timeSliceStopwatch)
+  private static IEnumerator<object?> GenerateLocations(BaseOperation op, ZoneSystem.ZoneLocation location,
+    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones, int safeZones)
   {
     void Print(string value) => op.Print(value);
     var zs = ZoneSystem.instance;
-    int seed = WorldGenerator.instance.GetSeed() + location.m_prefab.name.GetStableHashCode();
-    UnityEngine.Random.State state = UnityEngine.Random.state;
-    UnityEngine.Random.InitState(seed);
     int errorLocationInZone = 0;
     int errorCenterDistance = 0;
     int errorBiome = 0;
@@ -167,7 +228,7 @@ public class DistributeLocations : ExecutedOperation
     int iterations = 0;
     int placed = zs.CountNrOfLocation(location);
     float maxRange = 10000f;
-    zs.s_tempVeg.Clear();
+    List<float> vegetationSamples = [];
     if (!location.m_unique || placed <= 0)
     {
       if (location.m_centerFirst)
@@ -179,12 +240,8 @@ public class DistributeLocations : ExecutedOperation
       {
         if (timeSliceStopwatch.Elapsed.TotalSeconds >= zs.m_timeSlicedGenerationTimeBudget)
         {
-          UnityEngine.Random.State insideState = UnityEngine.Random.state;
-          UnityEngine.Random.state = state;
           yield return null;
           timeSliceStopwatch.Restart();
-          state = UnityEngine.Random.state;
-          UnityEngine.Random.state = insideState;
         }
         Vector2s zoneID = location.m_centerFirst
           ? ZoneSystem.GetRandomZone(maxRange)
@@ -201,7 +258,7 @@ public class DistributeLocations : ExecutedOperation
           num = errorLocationInZone + 1;
           errorLocationInZone = num;
         }
-        else if (AllowedZones.Contains(zoneID))
+        else if (allowedZones.Contains(zoneID))
         {
           var zoneCenter = ZoneSystem.GetZoneCenter(zoneID);
           Heightmap.BiomeArea biomeArea = WorldGenerator.instance.GetBiomeArea(zoneCenter);
@@ -216,16 +273,13 @@ public class DistributeLocations : ExecutedOperation
             {
               if (timeSliceStopwatch.Elapsed.TotalSeconds >= zs.m_timeSlicedGenerationTimeBudget)
               {
-                UnityEngine.Random.State insideState = UnityEngine.Random.state;
-                UnityEngine.Random.state = state;
                 yield return null;
                 timeSliceStopwatch.Restart();
-                state = UnityEngine.Random.state;
-                UnityEngine.Random.state = insideState;
               }
               num = iterations + 1;
               iterations = num;
               Vector3 randomPointInZone = ZoneSystem.GetRandomPointInZone(zoneID, maxRadius);
+              if (ZoneSystem.GetZone(randomPointInZone) != zoneID) continue;
               float magnitude = randomPointInZone.magnitude;
               if (location.m_minDistance != 0f && magnitude < location.m_minDistance)
               {
@@ -318,15 +372,17 @@ public class DistributeLocations : ExecutedOperation
                     surround += mask2.a * weight;
                   }
                 }
-                zs.s_tempVeg.Add(surround);
-                if (zs.s_tempVeg.Count < 10)
+                vegetationSamples.Add(surround);
+                if (vegetationSamples.Count < 10)
                   continue;
-                float max = zs.s_tempVeg.Max();
-                float average = zs.s_tempVeg.Average();
+                float max = vegetationSamples.Max();
+                float average = vegetationSamples.Average();
                 float cutoff = average + (max - average) * location.m_surroundBetterThanAverage;
                 if (surround < cutoff)
                   continue;
               }
+              if (zs.m_locationInstances.ContainsKey(zoneID) || PlayerBaseFilterer.HasBase(zoneID, safeZones)) break;
+              if (!zs.m_locations.Contains(location)) yield break;
               zs.RegisterLocation(location, randomPointInZone, false);
               placed++;
               break;
@@ -368,8 +424,6 @@ public class DistributeLocations : ExecutedOperation
         }
       }
     }
-    UnityEngine.Random.state = state;
-    yield break;
   }
 }
 
