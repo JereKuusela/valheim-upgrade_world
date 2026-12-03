@@ -37,8 +37,8 @@ public static class Executor
     if (Hud.instance)
       Hud.instance.m_loadingIndicator.SetShowProgress(false);
 
-    if (executionCoroutine == null) return;
-    Stop();
+    if (executionCoroutine != null) Stop();
+    Zones.ReleaseTemporaryZones();
   }
 
   private static void Stop()
