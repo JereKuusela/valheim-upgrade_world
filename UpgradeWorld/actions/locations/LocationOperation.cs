@@ -66,7 +66,7 @@ public abstract class LocationOperation : ZoneOperation
   {
     // Safeguard against missing the argument.
     if (ids.Count() == 0) return [];
-    return [.. AllIds().Where(id => ids.Any(x => Helper.IsIncluded(x, id)) && (ignore.Count() == 0 || !ignore.Contains(id)))];
+    return [.. AllIds().Where(id => ids.Any(pattern => Helper.IsIncluded(pattern, id)) && !ignore.Any(pattern => Helper.IsIncluded(pattern, id)))];
   }
   public static List<string> AllIds()
   {
