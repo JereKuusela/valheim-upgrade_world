@@ -15,7 +15,6 @@ public class DistributeLocations : ExecutedOperation
   public float Chance = 1f;
   public int Added = 0;
   private int Total = 0;
-  public static HashSet<Vector2s> AllowedZones = [];
   private readonly FiltererParameters Args;
   internal readonly Dictionary<Vector2s, ZoneSystem.LocationInstance> LocationsToSpawn = [];
   [ThreadStatic] private static DistributeLocations? Allocating;

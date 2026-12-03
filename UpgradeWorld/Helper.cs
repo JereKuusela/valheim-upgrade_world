@@ -111,21 +111,6 @@ public static class Helper
   }
 
   /// <summary>Clears entities too close to a given position.</summary>
-  public static void ClearZDOsWithinDistance(Vector2s zone, Vector3 center, float distance)
-  {
-    if (distance == 0f) return;
-    var sectorObjects = GetZDOs(zone);
-    if (sectorObjects == null) return;
-    foreach (var zdo in sectorObjects)
-    {
-      if (zdo.m_prefab == Settings.ZoneControlHash || zdo.m_prefab == Settings.TerrainCompilerHash) continue;
-      var pos = zdo.GetPosition();
-      var delta = center - pos;
-      delta.y = 0;
-      if (pos.y > 4000f || delta.magnitude < distance) RemoveZDO(zdo);
-    }
-  }
-  /// <summary>Clears entities too close to a given position.</summary>
   internal static void ClearZDOsWithinDistance(Vector2s zone, Vector3 center, float distance, bool interior,
     Func<ZDO, bool>? removeProxy, HashSet<ZDOID> pending, Func<Vector2s, bool>? isProtected = null)
   {
