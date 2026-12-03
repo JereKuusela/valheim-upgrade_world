@@ -19,6 +19,34 @@ public static class Helper
   public static string Normalize(string value) => value.Trim().ToLower();
   public static string JoinRows(IEnumerable<string> values) => string.Join(", ", values);
 
+  internal static void SetLocation(Vector2s zone, ZoneSystem.ZoneLocation? location, Vector3 position, bool placed)
+  {
+    UnregisterLocation(zone, out _);
+    if (location != null) ZoneSystem.instance.RegisterLocation(location, position, placed);
+  }
+
+  internal static bool UnregisterLocation(Vector2s zone, out ZoneSystem.LocationInstance instance)
+  {
+    var zs = ZoneSystem.instance;
+    if (!zs.m_locationInstances.TryGetValue(zone, out instance)) return false;
+    zs.m_locationInstances.Remove(zone);
+    if (instance.m_location is { } location)
+    {
+      RemoveFromCache(zs.m_locationIDCache, location.m_prefab.m_assetID);
+      RemoveFromCache(zs.m_locationGroupCache, location.m_group);
+      RemoveFromCache(zs.m_locationMaxGroupCache, location.m_groupMax);
+    }
+    return true;
+
+    void RemoveFromCache<TKey>(Dictionary<TKey, List<ZoneSystem.LocationInstance>> cache, TKey key) where TKey : notnull
+    {
+      if (key is not null && cache.TryGetValue(key, out var locations) && locations.RemoveAll(InZone) > 0) return;
+      foreach (var entries in cache.Values)
+        entries.RemoveAll(InZone);
+    }
+    bool InZone(ZoneSystem.LocationInstance entry) => ZoneSystem.GetZone(entry.m_position).Equals(zone);
+  }
+
   /// <summary>Converts a biome name to a biome.</summary>
   public static Heightmap.Biome GetBiome(string name)
   {
