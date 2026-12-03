@@ -10,9 +10,9 @@ public class LocationsSwapCommand
     FiltererParameters.Register("locations_swap", named, LocationOperation.AllIds);
     Helper.Command("locations_swap", "[new id,id1,id2,...] [...args] - Swaps locations to a different one.", (args) =>
     {
+      if (Helper.IsClient(args)) return;
       DataParameters pars = new(args, true, false);
       if (!pars.Valid(args.Context)) return;
-      if (Helper.IsClient(args)) return;
       new SwapLocations(args.Context, pars.Ids(), pars);
     }, LocationOperation.AllIds);
   }

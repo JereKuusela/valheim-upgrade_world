@@ -40,12 +40,15 @@ public class DataParameters : IdParameters
       Unhandled.Remove(par);
     }
   }
-  public override IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, bool checkExcludedZones)
+  public override IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, bool checkExcludedZones) =>
+    FilterData(base.FilterZdos(zdos, checkExcludedZones), out _);
+
+  internal IEnumerable<ZDO> FilterData(IEnumerable<ZDO> zdos, out bool includeMissing)
   {
-    zdos = base.FilterZdos(zdos, checkExcludedZones);
+    includeMissing = Level == null || Level.Min <= 1;
     if (Level != null)
     {
-      var emptyOk = Level.Min <= 1;
+      var emptyOk = includeMissing;
       zdos = zdos.Where(zdo =>
       {
         if (!ZDOExtraData.s_ints.TryGetValue(zdo.m_uid, out var ints)) return emptyOk;
@@ -56,7 +59,8 @@ public class DataParameters : IdParameters
     if (LocationIds.Count > 0)
     {
       var ids = LocationIds.Select(s => s.GetStableHashCode()).ToHashSet();
-      zdos = zdos.Where(zdo => ids.Contains(zdo.GetInt(ZDOVars.s_location)));
+      zdos = zdos.Where(zdo => ids.Contains(zdo.m_prefab == Helper.LocationProxyHash
+        ? BaseOperation.GetProxyLocationHash(zdo) : zdo.GetInt(ZDOVars.s_location)));
     }
     foreach (var filter in Filters)
     {
@@ -65,9 +69,15 @@ public class DataParameters : IdParameters
       var value = split.Length > 1 ? split[1] : "";
       var includeEmpty = split.Length > 2 && (Parse.Boolean(split[2]) ?? false);
       if (DataHelper.IsDataType(key))
+      {
+        includeMissing = false;
         zdos = zdos.Where(zdo => DataHelper.HasDataOfType(zdo, key, value));
+      }
       else
+      {
+        includeMissing &= includeEmpty && key != "*";
         zdos = zdos.Where(zdo => DataHelper.HasData(zdo, key, value, includeEmpty));
+      }
     }
     return zdos;
   }
