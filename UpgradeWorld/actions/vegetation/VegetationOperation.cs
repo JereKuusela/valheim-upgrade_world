@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 namespace UpgradeWorld;
 
 public abstract class VegetationOperation : ZoneOperation
@@ -31,8 +32,8 @@ public abstract class VegetationOperation : ZoneOperation
   }
   public HashSet<string> Ids = [];
   private readonly float Amount = 1f;
-  private static List<ZoneSystem.ZoneVegetation> OriginalVegetation = [];
-  private static List<ZoneSystem.ZoneVegetation> Vegetation = [];
+  private List<ZoneSystem.ZoneVegetation> Vegetation = [];
+  private readonly List<GameObject> Spawned = [];
   public VegetationOperation(Terminal context, HashSet<string> ids, FiltererParameters args) : base(context, args)
   {
     args.TargetZones = TargetZones.Generated;
@@ -42,34 +43,53 @@ public abstract class VegetationOperation : ZoneOperation
   protected override void OnStart()
   {
     base.OnStart();
-    OriginalVegetation = ZoneSystem.instance.m_vegetation;
     Vegetation = [.. ZoneSystem.instance.m_vegetation.Select(veg => veg.Clone())];
-    if (Ids.Count > 0)
-      Set(GetWithOnlyIds(Ids, true));
-    if (Amount != 1f)
-      SetAmount(Amount);
-
-  }
-  protected void OverrideVegetation()
-  {
-    ZoneSystem.instance.m_vegetation = Vegetation;
-  }
-  protected void RestoreVegetation()
-  {
-    ZoneSystem.instance.m_vegetation = OriginalVegetation;
-  }
-  private static bool[] GetWithOnlyIds(HashSet<string> ids, bool value) =>
-    [.. Vegetation.Select(veg => ids.Contains(veg.m_prefab.name) ? value : !value)];
-  private static void Set(bool[] values)
-  {
-    for (var i = 0; i < Vegetation.Count; i++) Vegetation[i].m_enable = values[i];
-  }
-  private static void SetAmount(float amount)
-  {
-    foreach (var veg in Vegetation)
+    var filter = Ids.Count > 0;
+    foreach (var vegetation in Vegetation)
     {
-      veg.m_min += amount;
-      veg.m_max += amount;
+      if (filter) vegetation.m_enable = Ids.Contains(vegetation.m_prefab.name);
+      if (Amount == 1f) continue;
+      vegetation.m_min += Amount;
+      vegetation.m_max += Amount;
+    }
+  }
+  protected void PlaceVegetation(Vector2s zone, ref int counter)
+  {
+    var zs = ZoneSystem.instance;
+    var root = zs.m_zones[zone].m_root;
+    var zonePos = ZoneSystem.GetZonePos(zone);
+    var heightmap = Zones.GetHeightmap(root);
+    var clearAreas = AddVegetation.GetClearAreas(zone);
+    var vegetation = zs.m_vegetation;
+    var terrainReset = ResetTerrain.Active;
+    var ghostInit = ZNetView.m_ghostInit;
+    var randomState = Random.state;
+    try
+    {
+      ResetTerrain.Active = Args.TerrainReset != 0f;
+      zs.m_vegetation = Vegetation;
+      try
+      {
+        zs.PlaceVegetation(zone, zonePos, root.transform, heightmap, clearAreas, ZoneSystem.SpawnMode.Ghost, Spawned);
+      }
+      finally
+      {
+        zs.m_vegetation = vegetation;
+        ZNetView.m_ghostInit = ghostInit;
+        Random.state = randomState;
+      }
+      counter += Spawned.Count;
+      foreach (var obj in Spawned)
+      {
+        ResetTerrain.Execute(obj.transform.position, Args.TerrainReset);
+        AddPin(obj.transform.position);
+      }
+    }
+    finally
+    {
+      ResetTerrain.Active = terrainReset;
+      foreach (var obj in Spawned) Object.Destroy(obj);
+      Spawned.Clear();
     }
   }
 
