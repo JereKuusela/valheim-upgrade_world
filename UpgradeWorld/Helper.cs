@@ -8,7 +8,8 @@ namespace UpgradeWorld;
 public static class Helper
 {
   public static string GetStartMessage() => "Use command <color=yellow>start</color> to execute.";
-  public static bool IsValid(ZoneSystem.ZoneLocation? loc) => loc != null && !string.IsNullOrEmpty(loc.m_prefab.name);
+  public static bool IsValid(ZoneSystem.ZoneLocation? loc) => LocationName(loc).Length > 0;
+  internal static string LocationName(ZoneSystem.ZoneLocation? location) => location?.m_prefab.name ?? "";
   public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(IsValid);
   public static bool LocationExists(string name) => GetLocation(name) != null;
   public static ZoneSystem.ZoneLocation? GetLocation(string name) => GetLocation(name.GetStableHashCode());
@@ -167,6 +168,7 @@ public static class Helper
 
   public static bool IsIncluded(string id, string name)
   {
+    if (string.IsNullOrEmpty(id)) return false;
     if (id == "*") return true;
     if (id[0] == '*' && id[id.Length - 1] == '*')
     {
@@ -199,7 +201,8 @@ public static class Helper
 
   public static void Command(string name, string description, Terminal.ConsoleEvent action, Terminal.ConsoleOptionsFetcher? fetcter = null)
   {
-    new Terminal.ConsoleCommand(name, description, Catch(action), isCheat: true, isNetwork: true, optionsFetcher: fetcter);
+    new Terminal.ConsoleCommand(name, description, Catch(action), isCheat: true, isNetwork: true, optionsFetcher: fetcter,
+      alwaysRefreshTabOptions: fetcter == LocationOperation.AllIds);
   }
   public static Terminal.ConsoleEvent Catch(Terminal.ConsoleEvent action) =>
     (args) =>
