@@ -11,6 +11,8 @@ public static class Helper
 
   public static string GetStartMessage() => "Use command <color=yellow>start</color> to execute.";
   public static bool IsValid(ZoneSystem.ZoneLocation? loc) => LocationName(loc).Length > 0;
+  internal static bool IsLocationAvailable(ZoneSystem.ZoneLocation? loc) => loc != null && IsValid(loc) &&
+    (loc.m_prefab.m_assetID.IsValid ? loc.m_prefab.IsValid : ZoneSystem.instance.GetLocation(loc.Hash) != null);
   internal static string LocationName(ZoneSystem.ZoneLocation? location) => location?.m_prefab.name ?? "";
   public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(IsValid);
   public static bool LocationExists(string name) => GetLocation(name) != null;
@@ -69,6 +71,17 @@ public static class Helper
     return list;
   }
   public static void RemoveZDO(ZDO zdo) => RemoveZDO(zdo, removeLinkedLocationProxies: true);
+
+  internal static IEnumerable<ZDO> RemoveZDOs(IEnumerable<ZDO> zdos, HashSet<ZDOID>? pending = null)
+  {
+    pending ??= ZDOMan.instance.m_destroySendList.ToHashSet();
+    var selected = zdos.Where(zdo => !pending.Contains(zdo.m_uid)).ToArray();
+    foreach (var zdo in selected)
+    {
+      RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending);
+      if (pending.Contains(zdo.m_uid)) yield return zdo;
+    }
+  }
 
   internal static void RemoveZDO(ZDO zdo, bool removeLinkedLocationProxies, HashSet<ZDOID>? pending = null,
     Func<Vector2s, bool>? isProtected = null, bool removeSpawned = true)
