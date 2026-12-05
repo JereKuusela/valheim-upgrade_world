@@ -12,24 +12,22 @@ public class RegisterLocation : BaseOperation
   private void Register(string id, Vector3 position)
   {
     var hash = id.GetStableHashCode();
+    var location = Helper.GetLocation(hash) ?? throw new InvalidOperationException($"Location {id} not found.");
     var zs = ZoneSystem.instance;
-    if (!zs.m_locationsByHash.TryGetValue(hash, out var location))
-      throw new InvalidOperationException($"Location {id} not found.");
     var zone = ZoneSystem.GetZone(position);
     var zdos = Helper.GetZDOs(zone);
     if (zdos != null)
     {
       foreach (var zdo in zdos)
       {
-        if (zdo.m_prefab != LocationProxyHash) continue;
-        if (zdo.GetInt(LocationHash) != hash) continue;
+        if (!IsLiveLocationProxy(zdo)) continue;
+        if (GetProxyLocationHash(zdo) != hash) continue;
         position = zdo.GetPosition();
         Print($"Using position {Helper.PrintVectorXZY(position)} of already existing location.");
         break;
       }
     }
-    zs.m_locationInstances.Remove(zone);
-    zs.RegisterLocation(location, position, zs.IsZoneGenerated(zone));
+    Helper.SetLocation(zone, location, position, zs.IsZoneGenerated(zone));
     AddPin(position);
     Print($"Location {id} registered to {Helper.PrintVectorXZY(position)}.");
     Print("To actually spawn the registered locations, reset the zone or spawn them manually.");
