@@ -28,8 +28,8 @@ public class BiomesCountCommand
         return;
       }
       pars.Unhandled.Remove(pars.Unhandled.First());
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       new CountBiomes(args.Context, precision, pars);
     });
   }

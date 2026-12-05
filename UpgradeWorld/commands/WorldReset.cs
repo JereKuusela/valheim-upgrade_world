@@ -10,8 +10,8 @@ public class WorldResetCommand
     Helper.Command("world_reset", "[...args] - Resets zones and locations.", (args) =>
     {
       FiltererParameters pars = new(args);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       var ids = LocationOperation.AllIds();
       Executor.AddOperation(new RemoveLocations(args.Context, [.. LocationOperation.AllIds()], pars), false);
       Executor.AddOperation(new DistributeLocations(args.Context, [.. LocationOperation.AllIds()], pars), false);

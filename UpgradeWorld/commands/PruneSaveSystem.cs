@@ -8,8 +8,8 @@ public class PruneSaveSystemCommand
     Helper.Command("prune_savesystem", "[...args] - Removes objects and persistent events from non-generated zones (fix for old save system issues).", (args) =>
     {
       FiltererParameters pars = new(args);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new QueuedOperation(args.Context, pars.Pin, "Prune save system.", () =>
       {
         var zdos = EntityOperation.GetZDOs(pars);

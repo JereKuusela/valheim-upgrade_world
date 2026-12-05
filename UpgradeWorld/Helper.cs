@@ -8,7 +8,7 @@ namespace UpgradeWorld;
 public static class Helper
 {
   public static string GetStartMessage() => "Use command <color=yellow>start</color> to execute.";
-  public static bool IsValid(ZoneSystem.ZoneLocation loc) => loc != null && loc.m_prefab != null && (loc.m_prefab.IsValid || loc.m_prefab.m_name != null);
+  public static bool IsValid(ZoneSystem.ZoneLocation? loc) => loc != null && !string.IsNullOrEmpty(loc.m_prefab.name);
   public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(IsValid);
   public static bool LocationExists(string name) => GetLocation(name) != null;
   public static ZoneSystem.ZoneLocation? GetLocation(string name) => GetLocation(name.GetStableHashCode());

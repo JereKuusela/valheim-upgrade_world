@@ -7,8 +7,8 @@ public class ObjectsCountCommand
     Helper.Command("objects_count", "[id1,id2,...] [...args] - Counts objects.", (args) =>
     {
       CountParameters pars = new(args);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       new CountObjects(args.Context, pars.Ids(), pars, pars.Count);
     }, () => ZNetScene.instance.GetPrefabNames());
   }

@@ -14,8 +14,8 @@ public class UpgradeCommand
       {
         if (Parse.Flag(pars.Unhandled, type.ToLower())) selectedType = type;
       }
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       new Upgrade(args.Context, selectedType, pars.Unhandled, pars);
     }, () => Upgrade.Types);
   }
