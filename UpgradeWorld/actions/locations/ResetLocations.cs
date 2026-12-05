@@ -17,7 +17,7 @@ public class RegenerateLocations : LocationOperation
     if (!location.m_placed) return false;
     location.m_placed = false;
     ZoneSystem.instance.m_locationInstances[zone] = location;
-    if (location.m_location?.m_prefab == null)
+    if (!Helper.IsValid(location.m_location))
     {
       Print("Location " + (location.m_location?.m_prefab.name ?? "???") + " is missing at " + zone.ToString());
       return false;

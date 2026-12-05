@@ -24,7 +24,7 @@ public class SpawnLocations : LocationOperation
   protected override bool ExecuteLocation(Vector2s zone, ZoneSystem.LocationInstance location)
   {
     if (location.m_placed) return false;
-    if (location.m_location?.m_prefab == null)
+    if (!Helper.IsValid(location.m_location))
     {
       Print("Location " + (location.m_location?.m_prefab.name ?? "???") + " is missing at " + zone.ToString());
       return false;

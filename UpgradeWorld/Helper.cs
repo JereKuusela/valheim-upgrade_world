@@ -10,10 +10,8 @@ public static class Helper
   internal static readonly int LocationProxyHash = "LocationProxy".GetStableHashCode();
 
   public static string GetStartMessage() => "Use command <color=yellow>start</color> to execute.";
-  public static bool IsValid(ZoneSystem.ZoneLocation loc) => loc != null &&
-    (loc.m_prefab.IsValid || (!loc.m_prefab.m_assetID.IsValid && !string.IsNullOrEmpty(loc.m_prefab.m_name)));
-  internal static string LocationName(ZoneSystem.ZoneLocation? location) =>
-    location?.m_prefab.m_name ?? (location != null && location.m_prefab.IsValid ? location.m_prefab.name : null) ?? "";
+  public static bool IsValid(ZoneSystem.ZoneLocation? loc) => LocationName(loc).Length > 0;
+  internal static string LocationName(ZoneSystem.ZoneLocation? location) => location?.m_prefab.name ?? "";
   public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(IsValid);
   public static bool LocationExists(string name) => GetLocation(name) != null;
   public static ZoneSystem.ZoneLocation? GetLocation(string name) => GetLocation(name.GetStableHashCode());

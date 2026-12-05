@@ -8,8 +8,8 @@ public class ObjectsRemoveCommand
     Helper.Command("objects_remove", "[id1,id2,...] [...args] - Removes objects.", (args) =>
     {
       DataParameters pars = new(args, true);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new RemoveObjects(args.Context, pars.Ids(), pars), pars.Start);
 
     }, () => ZNetScene.instance.GetPrefabNames());
