@@ -1,3 +1,4 @@
+- v1.90
 
 - v1.89
   - Fixes unused and missing parameters in the command autocomplete. Thanks Zeall!
