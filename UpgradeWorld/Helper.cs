@@ -7,6 +7,8 @@ namespace UpgradeWorld;
 
 public static class Helper
 {
+  internal static readonly int LocationProxyHash = "LocationProxy".GetStableHashCode();
+
   public static string GetStartMessage() => "Use command <color=yellow>start</color> to execute.";
   public static bool IsValid(ZoneSystem.ZoneLocation? loc) => LocationName(loc).Length > 0;
   internal static string LocationName(ZoneSystem.ZoneLocation? location) => location?.m_prefab.name ?? "";
@@ -59,17 +61,25 @@ public static class Helper
     zman.m_visitedSectorIndices.Clear();
     var list = new List<ZDO>();
     zman.FindObjects(zone, list, zman.m_visitedSectorIndices);
+    // Zones outside the native sector grid share a bucket.
+    list.RemoveAll(zdo => ZoneSystem.GetZone(zdo.GetPosition()) != zone);
     return list;
   }
-  public static void RemoveZDO(ZDO zdo)
+  public static void RemoveZDO(ZDO zdo) => RemoveZDO(zdo, removeLinkedLocationProxies: true);
+
+  internal static void RemoveZDO(ZDO zdo, bool removeLinkedLocationProxies, HashSet<ZDOID>? pending = null,
+    Func<Vector2s, bool>? isProtected = null, bool removeSpawned = true)
   {
     if (zdo == null || !zdo.IsValid()) return;
     if (Player.m_localPlayer && Player.m_localPlayer.GetZDOID() == zdo.m_uid) return;
     if (ZNet.instance.m_peers.Any(peer => peer.m_characterID == zdo.m_uid)) return;
+    if (pending?.Add(zdo.m_uid) == false) return;
     zdo.SetOwnerInternal(ZDOMan.GetSessionID());
-    var spawned = zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned);
-    if (spawned != ZDOID.None && ZDOMan.instance.m_objectsByID.TryGetValue(spawned, out var spawnedZdo) && spawnedZdo != zdo)
-      RemoveZDO(spawnedZdo);
+    var spawned = removeSpawned ? zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned) : ZDOID.None;
+    if (spawned != ZDOID.None && ZDOMan.instance.m_objectsByID.TryGetValue(spawned, out var spawnedZdo) &&
+        spawnedZdo != zdo && (removeLinkedLocationProxies || spawnedZdo.m_prefab != LocationProxyHash) &&
+        isProtected?.Invoke(ZoneSystem.GetZone(spawnedZdo.GetPosition())) != true)
+      RemoveZDO(spawnedZdo, removeLinkedLocationProxies, pending ?? [zdo.m_uid], isProtected);
     if (ZNetScene.instance.m_instances.TryGetValue(zdo, out var view))
       ZNetScene.instance.Destroy(view.gameObject);
     else
