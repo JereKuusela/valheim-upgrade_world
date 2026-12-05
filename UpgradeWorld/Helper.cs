@@ -108,13 +108,6 @@ public static class Helper
     RemoveZDO(zdo);
   }
 
-  /// <summary>Clears the area around the location to prevent overlapping entities.</summary>
-  public static void ClearAreaForLocation(Vector2s zone, ZoneSystem.LocationInstance location, float radius)
-  {
-    if (radius > 0f)
-      ClearZDOsWithinDistance(zone, location.m_position, radius);
-  }
-
   /// <summary>Clears entities too close to a given position.</summary>
   public static void ClearZDOsWithinDistance(Vector2s zone, Vector3 center, float distance)
   {

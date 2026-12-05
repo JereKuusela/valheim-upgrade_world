@@ -16,10 +16,11 @@ public class ResetTerrain
   private const float HeightOffset = 32f;
   private const float PaintOffset = 32.5f;
   public static bool Active = false;
-  internal static (Vector3 Center, float Radius)? SpawnArea;
+  internal static (Vector3 Center, float Radius, HashSet<Vector2s>? ProtectedZones)? SpawnArea;
 
   private static bool ShouldOverrideHeight(Vector3 pos) =>
-    Active || SpawnArea is { } area && Utils.DistanceXZ(pos, area.Center) < area.Radius;
+    Active || SpawnArea is { } area && Utils.DistanceXZ(pos, area.Center) < area.Radius &&
+      area.ProtectedZones?.Contains(ZoneSystem.GetZone(pos)) != true;
 
   // Needed so that the vegetation spawns on the reseted terrain.
   [HarmonyPatch(nameof(ZoneSystem.GetGroundData)), HarmonyPostfix]
@@ -45,7 +46,8 @@ public class ResetTerrain
   }
   public static void Execute(Vector3 pos, float radius) => Execute(pos, radius, null);
 
-  internal static void Execute(Vector3 pos, float radius, HashSet<ZDOID>? pending, Func<Vector2s, bool>? isProtected = null)
+  internal static void Execute(Vector3 pos, float radius, HashSet<ZDOID>? pending, Func<Vector2s, bool>? isProtected = null,
+    HashSet<Vector2s>? protectedZones = null)
   {
     if (radius <= 0f) return;
     var centerZone = ZoneSystem.GetZone(pos);
@@ -57,7 +59,11 @@ public class ResetTerrain
         var zone = new Vector2s(i, j);
         var center = ZoneSystem.GetZonePos(zone);
         if (!TouchesGrid(center, HeightOffset, pos, radius) && !TouchesGrid(center, PaintOffset, pos, radius)) continue;
-        if (isProtected?.Invoke(zone) == true) continue;
+        if (isProtected?.Invoke(zone) == true)
+        {
+          protectedZones?.Add(zone);
+          continue;
+        }
         pending ??= ZDOMan.instance.m_destroySendList.ToHashSet();
         var zdos = Helper.GetZDOs(zone)?.Where(zdo => zdo.m_prefab == Settings.TerrainCompilerHash && !pending.Contains(zdo.m_uid)).ToArray();
         if (zdos is not { Length: > 0 }) continue;
