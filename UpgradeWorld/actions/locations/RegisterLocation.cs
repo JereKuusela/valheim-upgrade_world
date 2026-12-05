@@ -12,9 +12,8 @@ public class RegisterLocation : BaseOperation
   private void Register(string id, Vector3 position)
   {
     var hash = id.GetStableHashCode();
+    var location = Helper.GetLocation(hash) ?? throw new InvalidOperationException($"Location {id} not found.");
     var zs = ZoneSystem.instance;
-    if (!zs.m_locationsByHash.TryGetValue(hash, out var location))
-      throw new InvalidOperationException($"Location {id} not found.");
     var zone = ZoneSystem.GetZone(position);
     var zdos = Helper.GetZDOs(zone);
     if (zdos != null)
@@ -28,8 +27,7 @@ public class RegisterLocation : BaseOperation
         break;
       }
     }
-    zs.m_locationInstances.Remove(zone);
-    zs.RegisterLocation(location, position, zs.IsZoneGenerated(zone));
+    Helper.SetLocation(zone, location, position, zs.IsZoneGenerated(zone));
     AddPin(position);
     Print($"Location {id} registered to {Helper.PrintVectorXZY(position)}.");
     Print("To actually spawn the registered locations, reset the zone or spawn them manually.");
