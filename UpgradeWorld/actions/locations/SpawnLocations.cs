@@ -24,14 +24,10 @@ public class SpawnLocations : LocationOperation
   protected override bool ExecuteLocation(Vector2s zone, ZoneSystem.LocationInstance location)
   {
     if (location.m_placed) return false;
-    if (!Helper.IsValid(location.m_location))
-    {
-      Print("Location " + (location.m_location?.m_prefab.name ?? "???") + " is missing at " + zone.ToString());
-      return false;
-    }
+    if (!CheckLocation(zone, location.m_location)) return false;
     var clearRadius = location.m_location.m_clearArea ? location.m_location.m_exteriorRadius : 0f;
     if (Args.ObjectReset.HasValue) clearRadius = Args.ObjectReset.Value;
-    SpawnLocation(zone, location, clearRadius);
+    if (!SpawnLocation(zone, location, clearRadius)) return false;
     AddPin(location.m_position);
     if (Settings.Verbose)
       Print("Location " + location.m_location.m_prefab.name + " spawned at " + zone.ToString());
