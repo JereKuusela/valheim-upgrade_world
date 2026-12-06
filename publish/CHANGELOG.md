@@ -1,3 +1,7 @@
+- v1.90
+  - Fixes location IDs working without Expand World Data mod (which removes invalid locations).
+  - Fixes `location_register` and `location_unregister` commands to also set relevant caches. Thanks JPValheim!
+  - Fixes `vegetation_add` and `vegetation_reset` commands missing proper error handling. Thanks JPValheim!
 
 - v1.89
   - Fixes unused and missing parameters in the command autocomplete. Thanks Zeall!
