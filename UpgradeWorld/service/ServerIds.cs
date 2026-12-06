@@ -66,6 +66,7 @@ public static class ServerIds
     }
     return vegetationCache;
   }
+  // Important to be like this because vanilla includes invalid locations.
   public static bool IsValid(ZoneSystem.ZoneLocation loc) => loc != null && (!string.IsNullOrEmpty(loc.m_prefab.m_name) || loc.m_prefab.IsValid);
   public static bool IsValid(ZoneSystem.ZoneVegetation veg) => veg != null && veg.m_prefab != null && !string.IsNullOrEmpty(veg.m_prefab.name);
 
