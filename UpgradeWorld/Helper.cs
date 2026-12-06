@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Common;
 using Service;
 using UnityEngine;
 namespace UpgradeWorld;
@@ -8,12 +9,11 @@ namespace UpgradeWorld;
 public static class Helper
 {
   public static string GetStartMessage() => "Use command <color=yellow>start</color> to execute.";
-  public static bool IsValid(ZoneSystem.ZoneLocation? loc) => LocationName(loc).Length > 0;
   internal static string LocationName(ZoneSystem.ZoneLocation? location) => location?.m_prefab.name ?? "";
-  public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(IsValid);
+  public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(ServerIds.IsValid);
   public static bool LocationExists(string name) => GetLocation(name) != null;
   public static ZoneSystem.ZoneLocation? GetLocation(string name) => GetLocation(name.GetStableHashCode());
-  public static ZoneSystem.ZoneLocation? GetLocation(int hash) => ZoneSystem.instance.m_locationsByHash.TryGetValue(hash, out var loc) && IsValid(loc) ? loc : null;
+  public static ZoneSystem.ZoneLocation? GetLocation(int hash) => ZoneSystem.instance.m_locationsByHash.TryGetValue(hash, out var loc) && ServerIds.IsValid(loc) ? loc : null;
   public static string Normalize(string value) => value.Trim().ToLower();
   public static string JoinRows(IEnumerable<string> values) => string.Join(", ", values);
 

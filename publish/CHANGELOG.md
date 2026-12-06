@@ -1,4 +1,5 @@
 - v1.90
+  - Fixes location IDs working without Expand World Data mod (which removes invalid locations).
 
 - v1.89
   - Fixes unused and missing parameters in the command autocomplete. Thanks Zeall!

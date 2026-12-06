@@ -1,6 +1,5 @@
-using System.Linq;
-
 namespace UpgradeWorld;
+
 public class LocationsSwapCommand
 {
   public LocationsSwapCommand()

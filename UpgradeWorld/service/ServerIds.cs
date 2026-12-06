@@ -66,8 +66,8 @@ public static class ServerIds
     }
     return vegetationCache;
   }
-  static bool IsValid(ZoneSystem.ZoneLocation loc) => loc != null && !string.IsNullOrEmpty(loc.m_prefab.name);
-  static bool IsValid(ZoneSystem.ZoneVegetation veg) => veg != null && veg.m_prefab != null && !string.IsNullOrEmpty(veg.m_prefab.name);
+  public static bool IsValid(ZoneSystem.ZoneLocation loc) => loc != null && (!string.IsNullOrEmpty(loc.m_prefab.m_name) || loc.m_prefab.IsValid);
+  public static bool IsValid(ZoneSystem.ZoneVegetation veg) => veg != null && veg.m_prefab != null && !string.IsNullOrEmpty(veg.m_prefab.name);
 
   // Call on server when ids change.
   public static void Send()
