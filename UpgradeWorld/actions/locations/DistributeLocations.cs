@@ -19,8 +19,7 @@ public class DistributeLocations : ExecutedOperation
   private readonly bool? Explored;
   public DistributeLocations(Terminal context, HashSet<string> ids, FiltererParameters args, bool? explored = null) : base(context, args.Pin)
   {
-    Ids = [.. ZoneSystem.instance.m_locations
-        .Where(Helper.IsValid)
+    Ids = [.. Helper.GetLocations()
         .Where(loc => ids.Contains(loc.m_prefab.name))
         .Where(loc => loc.m_enable && loc.m_quantity != 0)
         .Where(loc => (loc.m_biome & args.BiomeMask) != Heightmap.Biome.None)
@@ -65,7 +64,7 @@ public class DistributeLocations : ExecutedOperation
       var lpaRequests = new Dictionary<ZoneSystem.ZoneLocation, int>();
       foreach (var id in Ids)
       {
-        foreach (var location in zs.m_locations.Where(loc => Helper.IsValid(loc) && loc.m_prefab.name == id))
+        foreach (var location in Helper.GetLocations().Where(loc => loc.m_prefab.name == id))
         {
           lpaRequests[location] = location.m_quantity;
         }
@@ -81,7 +80,7 @@ public class DistributeLocations : ExecutedOperation
       foreach (var id in Ids)
       {
         counter += 1;
-        var locations = zs.m_locations.Where(location => Helper.IsValid(location) && location.m_prefab.name == id).ToArray();
+        var locations = Helper.GetLocations().Where(location => location.m_prefab.name == id).ToArray();
         if (locations.Length == 0)
           continue;
         Print($"Generating locations {id}. This may take a while...");
