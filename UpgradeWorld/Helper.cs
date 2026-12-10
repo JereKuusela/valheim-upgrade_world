@@ -8,7 +8,11 @@ namespace UpgradeWorld;
 
 public static class Helper
 {
+  internal static readonly int LocationProxyHash = "LocationProxy".GetStableHashCode();
+
   public static string GetStartMessage() => "Use command <color=yellow>start</color> to execute.";
+  internal static bool IsLocationAvailable(ZoneSystem.ZoneLocation? loc) => loc != null && ServerIds.IsValid(loc) &&
+    (loc.m_prefab.m_assetID.IsValid ? loc.m_prefab.IsValid : ZoneSystem.instance.GetLocation(loc.Hash) != null);
   internal static string LocationName(ZoneSystem.ZoneLocation? location) => location?.m_prefab.name ?? "";
   public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(ServerIds.IsValid);
   public static bool LocationExists(string name) => GetLocation(name) != null;
@@ -22,6 +26,9 @@ public static class Helper
     UnregisterLocation(zone, out _);
     if (location != null) ZoneSystem.instance.RegisterLocation(location, position, placed);
   }
+
+  internal static bool IsCurrentLocation(Vector2s zone, ZoneSystem.LocationInstance location) =>
+    ZoneSystem.instance.m_locationInstances.TryGetValue(zone, out var current) && current.Equals(location);
 
   internal static bool UnregisterLocation(Vector2s zone, out ZoneSystem.LocationInstance instance)
   {
@@ -59,17 +66,36 @@ public static class Helper
     zman.m_visitedSectorIndices.Clear();
     var list = new List<ZDO>();
     zman.FindObjects(zone, list, zman.m_visitedSectorIndices);
+    // Zones outside the native sector grid share a bucket.
+    list.RemoveAll(zdo => ZoneSystem.GetZone(zdo.GetPosition()) != zone);
     return list;
   }
-  public static void RemoveZDO(ZDO zdo)
+  public static void RemoveZDO(ZDO zdo) => RemoveZDO(zdo, removeLinkedLocationProxies: true);
+
+  internal static IEnumerable<ZDO> RemoveZDOs(IEnumerable<ZDO> zdos, HashSet<ZDOID>? pending = null)
+  {
+    pending ??= ZDOMan.instance.m_destroySendList.ToHashSet();
+    var selected = zdos.Where(zdo => !pending.Contains(zdo.m_uid)).ToArray();
+    foreach (var zdo in selected)
+    {
+      RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending);
+      if (pending.Contains(zdo.m_uid)) yield return zdo;
+    }
+  }
+
+  internal static void RemoveZDO(ZDO zdo, bool removeLinkedLocationProxies, HashSet<ZDOID>? pending = null,
+    Func<Vector2s, bool>? isProtected = null, bool removeSpawned = true)
   {
     if (zdo == null || !zdo.IsValid()) return;
     if (Player.m_localPlayer && Player.m_localPlayer.GetZDOID() == zdo.m_uid) return;
     if (ZNet.instance.m_peers.Any(peer => peer.m_characterID == zdo.m_uid)) return;
+    if (pending?.Add(zdo.m_uid) == false) return;
     zdo.SetOwnerInternal(ZDOMan.GetSessionID());
-    var spawned = zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned);
-    if (spawned != ZDOID.None && ZDOMan.instance.m_objectsByID.TryGetValue(spawned, out var spawnedZdo) && spawnedZdo != zdo)
-      RemoveZDO(spawnedZdo);
+    var spawned = removeSpawned ? zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned) : ZDOID.None;
+    if (spawned != ZDOID.None && ZDOMan.instance.m_objectsByID.TryGetValue(spawned, out var spawnedZdo) &&
+        spawnedZdo != zdo && (removeLinkedLocationProxies || spawnedZdo.m_prefab != LocationProxyHash) &&
+        isProtected?.Invoke(ZoneSystem.GetZone(spawnedZdo.GetPosition())) != true)
+      RemoveZDO(spawnedZdo, removeLinkedLocationProxies, pending ?? [zdo.m_uid], isProtected);
     if (ZNetScene.instance.m_instances.TryGetValue(zdo, out var view))
       ZNetScene.instance.Destroy(view.gameObject);
     else
@@ -80,13 +106,6 @@ public static class Helper
     ZDOData data = new(zdo);
     data.Move(pos, rot);
     RemoveZDO(zdo);
-  }
-
-  /// <summary>Clears the area around the location to prevent overlapping entities.</summary>
-  public static void ClearAreaForLocation(Vector2s zone, ZoneSystem.LocationInstance location, float radius)
-  {
-    if (radius > 0f)
-      ClearZDOsWithinDistance(zone, location.m_position, radius);
   }
 
   /// <summary>Clears entities too close to a given position.</summary>
@@ -102,6 +121,29 @@ public static class Helper
       var delta = center - pos;
       delta.y = 0;
       if (pos.y > 4000f || delta.magnitude < distance) RemoveZDO(zdo);
+    }
+  }
+  /// <summary>Clears entities too close to a given position.</summary>
+  internal static void ClearZDOsWithinDistance(Vector2s zone, Vector3 center, float distance, bool interior,
+    Func<ZDO, bool>? removeProxy, HashSet<ZDOID> pending, Func<Vector2s, bool>? isProtected = null)
+  {
+    var clearObjects = distance != 0f && (distance > 0f || interior);
+    if (!clearObjects && removeProxy == null) return;
+    var sectorObjects = GetZDOs(zone);
+    if (sectorObjects == null) return;
+    foreach (var zdo in sectorObjects)
+    {
+      if (zdo.m_prefab == LocationProxyHash)
+      {
+        if (removeProxy?.Invoke(zdo) == true) RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
+        continue;
+      }
+      if (!clearObjects || zdo.m_prefab == Settings.ZoneControlHash || zdo.m_prefab == Settings.TerrainCompilerHash) continue;
+      var pos = zdo.GetPosition();
+      var delta = center - pos;
+      delta.y = 0;
+      if ((interior && pos.y > 4000f) || delta.magnitude < distance)
+        RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
     }
   }
   /// <summary>Returns the player's position while also handling the server-side.</summary>
