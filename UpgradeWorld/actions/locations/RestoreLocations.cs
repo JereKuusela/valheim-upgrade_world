@@ -31,7 +31,7 @@ public class RestoreLocations : ExecutedOperation
     var temporary = new TemporaryRegistry(zs);
     var allowedZones = Zones.GetAllZones().ToHashSet();
     // Same order and filtering as the vanilla generation.
-    IEnumerable<ZoneSystem.ZoneLocation> Definitions() => zs.m_locations.Where(Helper.IsValid)
+    IEnumerable<ZoneSystem.ZoneLocation> Definitions() => Helper.GetLocations()
       .Where(loc => loc.m_enable && loc.m_quantity != 0);
     var ordered = Definitions().OrderByDescending(loc => loc.m_prioritized).ToList();
     var targets = ordered.Where(Requested).ToHashSet();
