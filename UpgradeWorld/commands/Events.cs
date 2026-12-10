@@ -19,8 +19,8 @@ public class EventsListCommand
     Helper.Command("events_list", "[id1,id2,...] [...args] - Lists persistent events showing their position and biome.", (args) =>
     {
       IdParameters pars = new(args, false, false);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       new ListEvents(args.Context, pars);
     }, () => PersistentEvents.Names());
   }
@@ -34,8 +34,8 @@ public class EventsRemoveCommand
     Helper.Command("events_remove", "[id1,id2,...] [...args] - Removes persistent events with their objects. Events are selected by their center position.", (args) =>
     {
       IdParameters pars = new(args, false, false);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new QueuedOperation(args.Context, pars.Pin, "Remove persistent events.", () =>
       {
         new RemoveEvents(args.Context, pars);

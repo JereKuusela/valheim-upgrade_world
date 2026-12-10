@@ -39,7 +39,7 @@ public class DistributeLocations : ExecutedOperation
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
     var zs = ZoneSystem.instance;
-    var locations = zs.m_locations.Where(Helper.IsValid)
+    var locations = Helper.GetLocations()
       .Where(loc => RequestedIds.Contains(loc.m_prefab.name) && loc.m_enable && loc.m_quantity != 0 &&
         (loc.m_biome & Args.BiomeMask) != Heightmap.Biome.None)
       .Distinct().OrderByDescending(loc => loc.m_prioritized).ToArray();
