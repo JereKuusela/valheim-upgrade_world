@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace UpgradeWorld;
@@ -22,9 +21,8 @@ public class ResetZones : ZoneOperation
     if (IsProtected(zone)) return true;
     var zs = ZoneSystem.instance;
     var pending = PendingRemovals;
-    Func<Vector2s, bool>? protectLinked = Args.SafeZones > 0 ? other => other != zone && IsProtected(other) : null;
     foreach (var zdo in Helper.GetZDOs(zone) ?? [])
-      Helper.RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: protectLinked);
+      Helper.RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, removeSpawned: false);
 
     if (zs.m_locationInstances.TryGetValue(zone, out var location))
     {
