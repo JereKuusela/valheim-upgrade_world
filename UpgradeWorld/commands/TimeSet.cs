@@ -13,7 +13,7 @@ public class TimeSetCommand
     });
     Helper.Command("time_set", "[seconds] - Sets the world time and updates object timestamps.", (args) =>
     {
-      if (args.Args.Count() == 0)
+      if (args.Args.Count() < 2)
       {
         Helper.Print(args.Context, "Error: Missing seconds.");
         return;
@@ -39,7 +39,7 @@ public class TimeSetCommand
     });
     Helper.Command("time_set_day", "[days] - Sets the world time and updates object timestamps.", (args) =>
     {
-      if (args.Args.Count() == 0)
+      if (args.Args.Count() < 2)
       {
         Helper.Print(args.Context, "Error: Missing day.");
         return;
