@@ -18,9 +18,7 @@ public class RemoveLocations : ExecutedOperation
   }
   protected override void OnStart()
   {
-    if (Args.SafeZones == 0) return;
-    PlayerBaseFilterer filterer = new(Args.SafeZones);
-    filterer.CalculateExcluded();
+    PlayerBaseFilterer.Update(Args.SafeZones);
   }
   private int RemoveSpawned()
   {
