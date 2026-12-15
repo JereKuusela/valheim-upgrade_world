@@ -19,7 +19,7 @@ public class LocationRegisterCommand
       }, named);
     Helper.Command("location_register", "[id] [x,z,y=player position] - Registers a location without placing it.", (args) =>
     {
-      if (args.Length == 0)
+      if (args.Length < 2)
       {
         Helper.Print(args.Context, "Error: Missing the location id.");
         return;
