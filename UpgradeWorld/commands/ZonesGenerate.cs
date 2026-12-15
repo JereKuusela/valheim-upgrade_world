@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Service;
 
 namespace UpgradeWorld;
@@ -19,8 +18,8 @@ public class ZonesGenerateCommand
         SafeZones = 0
       };
       var empty = Parse.Flag(pars.Unhandled, "empty");
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new Generate(args.Context, pars, empty), pars.Start);
     }, () => [.. Enum.GetNames(typeof(Heightmap.Biome))]);
   }

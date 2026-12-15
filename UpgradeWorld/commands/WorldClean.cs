@@ -8,8 +8,8 @@ public class WorldCleanCommand
     Helper.Command("world_clean", "[...args] - Removes missing locations and objects.", (args) =>
     {
       FiltererParameters pars = new(args);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new QueuedOperation(args.Context, pars.Pin, "World clean.", () =>
       {
         var zdos = EntityOperation.GetZDOs(pars);

@@ -41,13 +41,14 @@ public class LocationIdParameters : FiltererParameters
     Include.AddRange(Unhandled.SelectMany(kvp => Parse.Split(kvp)));
     Unhandled.Clear();
     if (!base.Valid(terminal)) return false;
-    var invalidIncludes = Include.Where(id => !id.Contains("*") && !Helper.LocationExists(id)).ToList();
+    var allIds = LocationOperation.AllIds();
+    var invalidIncludes = Include.Where(id => !id.Contains('*') && !allIds.Contains(id)).ToList();
     if (invalidIncludes.Count > 0)
     {
       Helper.Print(terminal, ServerExecution.User, $"Error: Location id {string.Join(", ", invalidIncludes)} not recognized.");
       return false;
     }
-    var invalidIgnores = Ignore.Where(id => !id.Contains("*") && !Helper.LocationExists(id)).ToList();
+    var invalidIgnores = Ignore.Where(id => !id.Contains('*') && !allIds.Contains(id)).ToList();
     if (invalidIgnores.Count > 0)
     {
       Helper.Print(terminal, ServerExecution.User, $"Error: Location id {string.Join(", ", invalidIgnores)} not recognized.");

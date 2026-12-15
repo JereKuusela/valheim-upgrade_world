@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using UnityEngine;
 namespace UpgradeWorld;
 ///<summary>Moves given locations to the positions of a freshly generated world.</summary>
 public class RestoreLocations : ExecutedOperation
@@ -42,8 +41,7 @@ public class RestoreLocations : ExecutedOperation
       Rebuild([]);
       DistributeLocations.AllowedZones = [.. Zones.GetAllZones()];
       // Same order and filtering as the vanilla generation.
-      var ordered = zs.m_locations
-        .Where(Helper.IsValid)
+      var ordered = Helper.GetLocations()
         .Where(loc => loc.m_enable && loc.m_quantity != 0)
         .OrderByDescending(loc => loc.m_prioritized)
         .ToList();

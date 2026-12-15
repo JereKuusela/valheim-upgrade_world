@@ -8,8 +8,8 @@ public class ObjectsSwapCommand
     Helper.Command("objects_swap", "[new id,id1,id2,...] [...args] - Swaps objects to a different one.", (args) =>
     {
       DataParameters pars = new(args, true);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new SwapObjects(args.Context, pars.Ids(), pars), pars.Start);
     }, () => ZNetScene.instance.GetPrefabNames());
   }

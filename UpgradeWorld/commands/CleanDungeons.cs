@@ -8,8 +8,8 @@ public class CleanDungeonsCommand
     Helper.Command("clean_dungeons", "[...args] - Optimizes old dungeons.", (args) =>
     {
       FiltererParameters pars = new(args);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new QueuedOperation(args.Context, pars.Pin, "Clean dungeons.", () =>
       {
         var zdos = EntityOperation.GetZDOs(pars);

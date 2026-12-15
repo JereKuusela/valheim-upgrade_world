@@ -8,8 +8,8 @@ public class VegetationRemoveCommand
     Helper.Command("vegetation_remove", "[id1,id2,...] [...args] - Removes vegetation from generated areas.", (args) =>
     {
       VegetationIdParameters pars = new(args);
-      if (!pars.Valid(args.Context)) return;
       if (Helper.IsClient(args)) return;
+      if (!pars.Valid(args.Context)) return;
       Executor.AddOperation(new RemoveVegetation(args.Context, pars.Ids, pars), pars.Start);
     }, VegetationOperation.AllIds);
   }

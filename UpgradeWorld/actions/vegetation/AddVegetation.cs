@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEngine;
 namespace UpgradeWorld;
 ///<summary>Runs the vegetation placement code for the filtered zones.</summary>
 public class AddVegetation : VegetationOperation
@@ -42,27 +41,6 @@ public class AddVegetation : VegetationOperation
     }
     return zs.m_tempClearAreas;
   }
-  protected void SpawnVegetation(Vector2s zone)
-  {
-    var zs = ZoneSystem.instance;
-    var root = zs.m_zones[zone].m_root;
-    var zonePos = ZoneSystem.GetZonePos(zone);
-    var heightmap = Zones.GetHeightmap(root);
-    ResetTerrain.Active = Args.TerrainReset != 0f;
-    var clearAreas = GetClearAreas(zone);
-    zs.m_tempSpawnedObjects.Clear();
-    OverrideVegetation();
-    zs.PlaceVegetation(zone, zonePos, root.transform, heightmap, clearAreas, ZoneSystem.SpawnMode.Ghost, zs.m_tempSpawnedObjects);
-    RestoreVegetation();
-    Counter += zs.m_tempSpawnedObjects.Count;
-    foreach (var obj in zs.m_tempSpawnedObjects)
-    {
-      ResetTerrain.Execute(obj.transform.position, Args.TerrainReset);
-      AddPin(obj.transform.position);
-      Object.Destroy(obj);
-    }
-    zs.m_tempSpawnedObjects.Clear();
-    ResetTerrain.Active = false;
-  }
+  protected void SpawnVegetation(Vector2s zone) => PlaceVegetation(zone, ref Counter);
 }
 
