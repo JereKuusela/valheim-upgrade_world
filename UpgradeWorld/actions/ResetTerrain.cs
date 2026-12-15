@@ -13,8 +13,7 @@ namespace UpgradeWorld;
 [HarmonyPatch(typeof(ZoneSystem))]
 public class ResetTerrain
 {
-  private const float HeightOffset = 32f;
-  private const float PaintOffset = 32.5f;
+  private const float GridOffset = 32f;
   public static bool Active = false;
   internal static (Vector3 Center, float Radius, HashSet<Vector2s>? ProtectedZones)? SpawnArea;
 
@@ -38,10 +37,10 @@ public class ResetTerrain
     return false;
   }
 
-  private static Vector3 VertexToWorld(Vector3 pos, int index, int width, float offset)
+  private static Vector3 VertexToWorld(Vector3 pos, int index, int width)
   {
-    pos.x += index % width - offset;
-    pos.z += index / width - offset;
+    pos.x += index % width - GridOffset;
+    pos.z += index / width - GridOffset;
     return pos;
   }
   public static void Execute(Vector3 pos, float radius) => Execute(pos, radius, null);
@@ -51,14 +50,14 @@ public class ResetTerrain
   {
     if (radius <= 0f) return;
     var centerZone = ZoneSystem.GetZone(pos);
-    var d = (int)Math.Ceiling((radius + (PaintOffset - HeightOffset)) / 64f);
+    var d = (int)Math.Ceiling(radius / 64f);
     for (var i = centerZone.x - d; i <= centerZone.x + d; i++)
     {
       for (var j = centerZone.y - d; j <= centerZone.y + d; j++)
       {
         var zone = new Vector2s(i, j);
         var center = ZoneSystem.GetZonePos(zone);
-        if (!TouchesGrid(center, HeightOffset, pos, radius) && !TouchesGrid(center, PaintOffset, pos, radius)) continue;
+        if (!TouchesGrid(center, pos, radius)) continue;
         if (isProtected?.Invoke(zone) == true)
         {
           protectedZones?.Add(zone);
@@ -75,17 +74,17 @@ public class ResetTerrain
           if (zdo != first && (data is not { Length: > 0 } || data.SequenceEqual(firstData)))
             Helper.RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, removeSpawned: false);
           else
-            Rewrite(zdo, (index, width, paint) =>
-              Utils.DistanceXZ(VertexToWorld(center, index, width, paint ? PaintOffset : HeightOffset), pos) < radius);
+            Rewrite(zdo, (index, width, _) =>
+              Utils.DistanceXZ(VertexToWorld(center, index, width), pos) < radius);
         }
       }
     }
   }
 
-  private static bool TouchesGrid(Vector3 center, float offset, Vector3 pos, float radius)
+  private static bool TouchesGrid(Vector3 center, Vector3 pos, float radius)
   {
-    var x = Mathf.Clamp(pos.x, center.x - offset, center.x + 64f - offset);
-    var z = Mathf.Clamp(pos.z, center.z - offset, center.z + 64f - offset);
+    var x = Mathf.Clamp(pos.x, center.x - GridOffset, center.x + GridOffset);
+    var z = Mathf.Clamp(pos.z, center.z - GridOffset, center.z + GridOffset);
     return Utils.DistanceXZ(pos, new Vector3(x, 0f, z)) < radius;
   }
 
