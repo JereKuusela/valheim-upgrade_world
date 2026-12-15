@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Common;
 
 namespace UpgradeWorld;
 ///<summary>Spawns locations in explored areas.</summary>
@@ -24,7 +25,7 @@ public class SpawnLocations : LocationOperation
   protected override bool ExecuteLocation(Vector2s zone, ZoneSystem.LocationInstance location)
   {
     if (location.m_placed) return false;
-    if (!Helper.IsValid(location.m_location))
+    if (!ServerIds.IsValid(location.m_location))
     {
       Print("Location " + (location.m_location?.m_prefab.name ?? "???") + " is missing at " + zone.ToString());
       return false;

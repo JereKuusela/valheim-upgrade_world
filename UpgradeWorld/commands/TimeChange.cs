@@ -13,7 +13,7 @@ public class TimeChangeCommand
     });
     Helper.Command("time_change", "[seconds] - Changes the world time and updates object timestamps.", (args) =>
     {
-      if (args.Args.Count() == 0)
+      if (args.Args.Count() < 2)
       {
         Helper.Print(args.Context, "Error: Missing seconds.");
         return;
@@ -39,7 +39,7 @@ public class TimeChangeCommand
     });
     Helper.Command("time_change_day", "[days] - Changes the world time and updates object timestamps.", (args) =>
     {
-      if (args.Args.Count() == 0)
+      if (args.Args.Count() < 2)
       {
         Helper.Print(args.Context, "Error: Missing day.");
         return;

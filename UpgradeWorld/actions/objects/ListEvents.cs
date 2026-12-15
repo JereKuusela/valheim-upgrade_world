@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 namespace UpgradeWorld;
 /// <summary>Lists persistent events showing their position and biome.</summary>
