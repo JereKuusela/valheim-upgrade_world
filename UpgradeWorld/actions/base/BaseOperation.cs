@@ -14,10 +14,10 @@ public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = nul
   protected readonly List<Vector3> Pins = [];
   // Set while a wrapper operation runs nested operations, so their pins are printed by the wrapper.
   protected static List<Vector3>? SharedPins;
-  private HashSet<ZDOID>? pendingRemovals;
-  protected HashSet<ZDOID> PendingRemovals => pendingRemovals ??= ZDOMan.instance.m_destroySendList.ToHashSet();
+  // Zones around player bases, set by operations that respect safe zones.
+  protected HashSet<Vector2s> ProtectedZones = [];
 
-  protected bool IsLiveLocationProxy(ZDO zdo) => zdo.m_prefab == LocationProxyHash && !PendingRemovals.Contains(zdo.m_uid);
+  protected bool IsLiveLocationProxy(ZDO zdo) => zdo.m_prefab == LocationProxyHash && !Helper.IsDestroyed(zdo.m_uid);
 
   protected static (int Native, int Reference) GetProxyLocationIds(ZDO proxy)
   {
@@ -51,9 +51,9 @@ public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = nul
     SamePositionXZ(proxy.GetPosition(), instance.m_position) && Helper.LocationName(instance.m_location) is { Length: > 0 } name &&
     GetProxyLocationHash(proxy, fallbackToNative) == name.GetStableHashCode();
 
-  protected void ClearLocation(Vector2s zone, ZoneSystem.LocationInstance location, float radius, Func<Vector2s, bool>? isProtected) =>
+  protected void ClearLocation(Vector2s zone, ZoneSystem.LocationInstance location, float radius) =>
     Helper.ClearZDOsWithinDistance(zone, location.m_position, radius, location.m_location.m_interiorRadius > 0f,
-      proxy => MatchesLocationProxy(proxy, location), PendingRemovals, isProtected);
+      proxy => MatchesLocationProxy(proxy, location), ProtectedZones);
 
   public void Print(string value, bool addDot = true)
   {

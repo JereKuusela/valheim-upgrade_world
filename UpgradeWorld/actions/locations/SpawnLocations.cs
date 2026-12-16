@@ -16,6 +16,7 @@ public class SpawnLocations : LocationOperation
   protected override string OnInit() => SelectedLocations == null ? base.OnInit() : InitString + ".";
   protected override void OnStart()
   {
+    base.OnStart();
     if (SelectedLocations != null)
     {
       ZonesToUpgrade = [.. SelectedLocations.Keys];

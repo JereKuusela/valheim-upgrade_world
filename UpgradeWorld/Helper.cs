@@ -70,36 +70,57 @@ public static class Helper
     list.RemoveAll(zdo => ZoneSystem.GetZone(zdo.GetPosition()) != zone);
     return list;
   }
-  public static void RemoveZDO(ZDO zdo) => RemoveZDO(zdo, removeLinkedLocationProxies: true);
+  // Queued destroys stay in the ZDO queries until sent, so the game's dead list is filled immediately.
+  internal static bool IsDestroyed(ZDOID id) => ZDOMan.instance.m_deadZDOs.ContainsKey(id);
 
-  internal static IEnumerable<ZDO> RemoveZDOs(IEnumerable<ZDO> zdos, HashSet<ZDOID>? pending = null)
+  /// <summary>Destroys only the given object. Returns false if it was skipped.</summary>
+  internal static bool DestroyZDO(ZDO zdo)
   {
-    pending ??= ZDOMan.instance.m_destroySendList.ToHashSet();
-    var selected = zdos.Where(zdo => !pending.Contains(zdo.m_uid)).ToArray();
-    foreach (var zdo in selected)
-    {
-      RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending);
-      if (pending.Contains(zdo.m_uid)) yield return zdo;
-    }
-  }
-
-  internal static void RemoveZDO(ZDO zdo, bool removeLinkedLocationProxies, HashSet<ZDOID>? pending = null,
-    Func<Vector2s, bool>? isProtected = null, bool removeSpawned = true)
-  {
-    if (zdo == null || !zdo.IsValid()) return;
-    if (Player.m_localPlayer && Player.m_localPlayer.GetZDOID() == zdo.m_uid) return;
-    if (ZNet.instance.m_peers.Any(peer => peer.m_characterID == zdo.m_uid)) return;
-    if (pending?.Add(zdo.m_uid) == false) return;
+    if (zdo == null || !zdo.IsValid() || IsDestroyed(zdo.m_uid)) return false;
+    if (Player.m_localPlayer && Player.m_localPlayer.GetZDOID() == zdo.m_uid) return false;
+    if (ZNet.instance.m_peers.Any(peer => peer.m_characterID == zdo.m_uid)) return false;
     zdo.SetOwnerInternal(ZDOMan.GetSessionID());
-    var spawned = removeSpawned ? zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned) : ZDOID.None;
-    if (spawned != ZDOID.None && ZDOMan.instance.m_objectsByID.TryGetValue(spawned, out var spawnedZdo) &&
-        spawnedZdo != zdo && (removeLinkedLocationProxies || spawnedZdo.m_prefab != LocationProxyHash) &&
-        isProtected?.Invoke(ZoneSystem.GetZone(spawnedZdo.GetPosition())) != true)
-      RemoveZDO(spawnedZdo, removeLinkedLocationProxies, pending ?? [zdo.m_uid], isProtected);
+    ZDOMan.instance.m_deadZDOs[zdo.m_uid] = ZNet.instance.GetTime().Ticks;
     if (ZNetScene.instance.m_instances.TryGetValue(zdo, out var view))
       ZNetScene.instance.Destroy(view.gameObject);
     else
       ZDOMan.instance.DestroyZDO(zdo);
+    return true;
+  }
+
+  /// <summary>Finds the roots and the chain of objects they spawned, skipping destroyed and protected ones.</summary>
+  internal static List<ZDO> FindSpawned(IEnumerable<ZDO> roots, bool includeSpawnedProxies, HashSet<Vector2s>? protectedZones = null)
+  {
+    List<ZDO> found = [];
+    HashSet<ZDOID> seen = [];
+    foreach (var root in roots)
+    {
+      ZDO? zdo = root;
+      while (zdo != null && zdo.IsValid() && seen.Add(zdo.m_uid) && !IsDestroyed(zdo.m_uid) &&
+        protectedZones?.Contains(ZoneSystem.GetZone(zdo.GetPosition())) != true)
+      {
+        found.Add(zdo);
+        var spawned = zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned);
+        zdo = spawned != ZDOID.None && ZDOMan.instance.m_objectsByID.TryGetValue(spawned, out var next) &&
+          (includeSpawnedProxies || next.m_prefab != LocationProxyHash) ? next : null;
+      }
+    }
+    return found;
+  }
+
+  public static void RemoveZDO(ZDO zdo)
+  {
+    foreach (var target in FindSpawned([zdo], true)) DestroyZDO(target);
+  }
+
+  /// <summary>Removes the objects with what they spawned. Returns the removed given objects.</summary>
+  internal static List<ZDO> RemoveZDOs(IEnumerable<ZDO> zdos, HashSet<Vector2s>? protectedZones = null)
+  {
+    var roots = zdos.ToHashSet();
+    List<ZDO> removed = [];
+    foreach (var target in FindSpawned(roots, false, protectedZones))
+      if (DestroyZDO(target) && roots.Contains(target)) removed.Add(target);
+    return removed;
   }
   public static void MoveZDO(ZDO zdo, Vector3 pos, Quaternion rot)
   {
@@ -110,17 +131,18 @@ public static class Helper
 
   /// <summary>Clears entities too close to a given position.</summary>
   internal static void ClearZDOsWithinDistance(Vector2s zone, Vector3 center, float distance, bool interior,
-    Func<ZDO, bool>? removeProxy, HashSet<ZDOID> pending, Func<Vector2s, bool>? isProtected = null)
+    Func<ZDO, bool>? removeProxy, HashSet<Vector2s>? protectedZones)
   {
     var clearObjects = distance != 0f && (distance > 0f || interior);
     if (!clearObjects && removeProxy == null) return;
     var sectorObjects = GetZDOs(zone);
     if (sectorObjects == null) return;
+    List<ZDO> targets = [];
     foreach (var zdo in sectorObjects)
     {
       if (zdo.m_prefab == LocationProxyHash)
       {
-        if (removeProxy?.Invoke(zdo) == true) RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
+        if (removeProxy?.Invoke(zdo) == true) targets.Add(zdo);
         continue;
       }
       if (!clearObjects || zdo.m_prefab == Settings.ZoneControlHash || zdo.m_prefab == Settings.TerrainCompilerHash) continue;
@@ -128,8 +150,9 @@ public static class Helper
       var delta = center - pos;
       delta.y = 0;
       if ((interior && pos.y > 4000f) || delta.magnitude < distance)
-        RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
+        targets.Add(zdo);
     }
+    RemoveZDOs(targets, protectedZones);
   }
   /// <summary>Returns the player's position while also handling the server-side.</summary>
   public static Vector3 GetPlayerPosition()

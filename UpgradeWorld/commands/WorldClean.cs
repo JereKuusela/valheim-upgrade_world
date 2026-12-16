@@ -16,8 +16,7 @@ public class WorldCleanCommand
       {
         var zdos = new CleanLocations(args.Context, pars, false).SelectedObjects;
         new CleanObjects(args.Context, zdos, pars.Pin, false);
-        var pendingRemoval = ZDOMan.instance.m_destroySendList.ToHashSet();
-        if (pendingRemoval.Count > 0) zdos = [.. zdos.Where(zdo => !pendingRemoval.Contains(zdo.m_uid))];
+        zdos = [.. zdos.Where(zdo => !Helper.IsDestroyed(zdo.m_uid))];
         new CleanChests(args.Context, zdos, pars.Pin, false);
         new CleanStands(args.Context, zdos, pars.Pin, false);
         new CleanDungeons(args.Context, zdos, pars.Pin, false);

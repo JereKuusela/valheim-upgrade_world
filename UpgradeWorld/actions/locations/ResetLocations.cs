@@ -19,7 +19,7 @@ public class RegenerateLocations : LocationOperation
 
   protected override void OnStart()
   {
-    if (Args.SafeZones > 0) PlayerBaseFilterer.Refresh(Args.SafeZones);
+    base.OnStart();
     var zones = Zones.GetZones(Args).Where(IsSelected).ToArray();
     List<string> messages = [];
     foreach (var filterer in Filterers) zones = filterer.FilterZones(zones, ref messages);

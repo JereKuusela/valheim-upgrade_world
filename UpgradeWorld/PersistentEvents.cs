@@ -87,10 +87,9 @@ public static class PersistentEvents
   }
 
   /// <summary>Removes events with their objects and their not yet placed location. Returns the amount of removed objects.</summary>
-  public static int Remove(IEnumerable<PersistentEventSystem.ActivePersistentEvent> events) => Remove(events, null, null);
+  public static int Remove(IEnumerable<PersistentEventSystem.ActivePersistentEvent> events) => Remove(events, null);
 
-  internal static int Remove(IEnumerable<PersistentEventSystem.ActivePersistentEvent> events, HashSet<ZDOID>? pending,
-    Func<Vector2s, bool>? isProtected)
+  internal static int Remove(IEnumerable<PersistentEventSystem.ActivePersistentEvent> events, HashSet<Vector2s>? protectedZones)
   {
     var system = PersistentEventSystem.instance;
     var zs = ZoneSystem.instance;
@@ -99,13 +98,8 @@ public static class PersistentEvents
     foreach (var e in events.ToList())
     {
       var zone = ZoneSystem.GetZone(e.position);
-      if (isProtected?.Invoke(zone) == true) continue;
-      foreach (var zdo in FindObjects(e))
-      {
-        if (pending?.Contains(zdo.m_uid) == true || isProtected?.Invoke(ZoneSystem.GetZone(zdo.GetPosition())) == true) continue;
-        Helper.RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
-        objects++;
-      }
+      if (protectedZones?.Contains(zone) == true) continue;
+      objects += Helper.RemoveZDOs(FindObjects(e), protectedZones).Count;
       var name = e.Source.locationToSpawn;
       // Placed locations are left for locations_remove.
       // Note: Vanilla Jotunn invasion doesn't add location so this isn't super important.

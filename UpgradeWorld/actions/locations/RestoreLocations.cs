@@ -75,6 +75,7 @@ public class RestoreLocations : ExecutedOperation
   {
     var zs = ZoneSystem.instance;
     var live = zs.m_locationInstances;
+    ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
     var zones = live.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key)
       .Concat(fresh.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key))
       .Distinct().ToArray();
@@ -104,7 +105,7 @@ public class RestoreLocations : ExecutedOperation
         if (freshTarget) Skipped++;
         continue;
       }
-      if (PlayerBaseFilterer.HasBase(zone, Args.SafeZones)) continue;
+      if (ProtectedZones.Contains(zone)) continue;
       if (!Args.Roll()) continue;
       if (unchanged)
       {
@@ -138,10 +139,9 @@ public class RestoreLocations : ExecutedOperation
   private bool RemoveObjects(Vector2s zone, ZoneSystem.LocationInstance instance)
   {
     var location = instance.m_location;
-    var isProtected = PlayerBaseFilterer.Protection(Args.SafeZones);
-    ClearLocation(zone, instance, Args.ObjectReset ?? location.m_exteriorRadius, isProtected);
+    ClearLocation(zone, instance, Args.ObjectReset ?? location.m_exteriorRadius);
     if (!Helper.IsCurrentLocation(zone, instance)) return false;
-    ResetTerrain.Execute(instance.m_position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, PendingRemovals, isProtected);
+    ResetTerrain.Execute(instance.m_position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, ProtectedZones);
     return Helper.IsCurrentLocation(zone, instance);
   }
 

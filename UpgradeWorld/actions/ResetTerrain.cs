@@ -45,8 +45,7 @@ public class ResetTerrain
   }
   public static void Execute(Vector3 pos, float radius) => Execute(pos, radius, null);
 
-  internal static void Execute(Vector3 pos, float radius, HashSet<ZDOID>? pending, Func<Vector2s, bool>? isProtected = null,
-    HashSet<Vector2s>? protectedZones = null)
+  internal static void Execute(Vector3 pos, float radius, HashSet<Vector2s>? protectedZones)
   {
     if (radius <= 0f) return;
     var centerZone = ZoneSystem.GetZone(pos);
@@ -58,13 +57,8 @@ public class ResetTerrain
         var zone = new Vector2s(i, j);
         var center = ZoneSystem.GetZonePos(zone);
         if (!TouchesGrid(center, pos, radius)) continue;
-        if (isProtected?.Invoke(zone) == true)
-        {
-          protectedZones?.Add(zone);
-          continue;
-        }
-        pending ??= ZDOMan.instance.m_destroySendList.ToHashSet();
-        var zdos = Helper.GetZDOs(zone)?.Where(zdo => zdo.m_prefab == Settings.TerrainCompilerHash && !pending.Contains(zdo.m_uid)).ToArray();
+        if (protectedZones?.Contains(zone) == true) continue;
+        var zdos = Helper.GetZDOs(zone)?.Where(zdo => zdo.m_prefab == Settings.TerrainCompilerHash && !Helper.IsDestroyed(zdo.m_uid)).ToArray();
         if (zdos is not { Length: > 0 }) continue;
         var first = zdos.FirstOrDefault(zdo => zdo.GetByteArray(ZDOVars.s_TCData) is { Length: > 0 }) ?? zdos[0];
         var firstData = first.GetByteArray(ZDOVars.s_TCData) ?? [];
@@ -72,7 +66,7 @@ public class ResetTerrain
         {
           var data = zdo.GetByteArray(ZDOVars.s_TCData);
           if (zdo != first && (data is not { Length: > 0 } || data.SequenceEqual(firstData)))
-            Helper.RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, removeSpawned: false);
+            Helper.DestroyZDO(zdo);
           else
             Rewrite(zdo, (index, width, _) =>
               Utils.DistanceXZ(VertexToWorld(center, index, width), pos) < radius);

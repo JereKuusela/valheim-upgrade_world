@@ -14,9 +14,8 @@ public class CleanDuplicates : EntityOperation
   private void Clean(FiltererParameters args, ZDO[]? selected)
   {
     var generated = ZoneSystem.instance.m_generatedZones;
-    var pending = PendingRemovals;
     IEnumerable<ZDO> candidates = selected ?? (IEnumerable<ZDO>)ZDOMan.instance.m_objectsByID.Values;
-    var live = candidates.Where(zdo => !pending.Contains(zdo.m_uid));
+    var live = candidates.Where(zdo => !Helper.IsDestroyed(zdo.m_uid));
     if (selected == null) live = FilterZdos(live, args);
     HashSet<ZDO> toRemove = [];
     foreach (var group in live.GroupBy(zdo => zdo.GetSector()))
@@ -39,7 +38,7 @@ public class CleanDuplicates : EntityOperation
     HashSet<Vector3> pins = [];
     var scene = ZNetScene.instance;
     var removed = 0;
-    foreach (var zdo in Helper.RemoveZDOs(toRemove, pending))
+    foreach (var zdo in Helper.RemoveZDOs(toRemove))
     {
       removed++;
       if (pins.Add(zdo.m_position)) AddPin(zdo.m_position);

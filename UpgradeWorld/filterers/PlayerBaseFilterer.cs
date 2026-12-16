@@ -43,18 +43,13 @@ public class PlayerBaseFilterer(int size) : IZoneFilterer
     }
     return excludedZones;
   }
-  internal static bool HasBase(Vector2s zone, int size)
+  /// <summary>Refreshes and returns the zones near player bases. Empty when disabled.</summary>
+  internal static HashSet<Vector2s> Snapshot(int size)
   {
-    if (size <= 0) return false;
-    var ids = Settings.SafeZoneItems;
-    var allIds = Settings.SafeZoneObjects;
-    for (var i = 1 - size; i < size; i++)
-      for (var j = 1 - size; j < size; j++)
-        if (Helper.GetZDOs(new(zone.x + i, zone.y + j))?.Any(zdo => IsBaseObject(zdo, ids, allIds)) == true)
-          return true;
-    return false;
+    if (size <= 0) return [];
+    Refresh(size);
+    return ExcludedZones;
   }
-  internal static Func<Vector2s, bool>? Protection(int size) => size > 0 ? zone => HasBase(zone, size) : null;
 
   private static bool IsBaseObject(ZDO zdo, HashSet<int> ids, HashSet<int> allIds) =>
     allIds.Contains(zdo.m_prefab) || (ids.Contains(zdo.m_prefab) && zdo.GetLong(ZDOVars.s_creator) != 0L);

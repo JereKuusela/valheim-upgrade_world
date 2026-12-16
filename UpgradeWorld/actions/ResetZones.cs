@@ -14,15 +14,14 @@ public class ResetZones : ZoneOperation
     InitString = args.Print("Reset");
     Filterers = FiltererFactory.Create(args);
   }
-  private bool IsProtected(Vector2s zone) => PlayerBaseFilterer.HasBase(zone, Args.SafeZones);
+  protected override void OnStart() => ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
 
   protected override bool ExecuteZone(Vector2s zone)
   {
-    if (IsProtected(zone)) return true;
+    if (ProtectedZones.Contains(zone)) return true;
     var zs = ZoneSystem.instance;
-    var pending = PendingRemovals;
     foreach (var zdo in Helper.GetZDOs(zone) ?? [])
-      Helper.RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, removeSpawned: false);
+      Helper.DestroyZDO(zdo);
 
     if (zs.m_locationInstances.TryGetValue(zone, out var location))
     {
@@ -82,16 +81,16 @@ public class ResetZones : ZoneOperation
     var text = $"{Operation} completed. {resetZones.Count} zones reseted.";
     // Removed after the zones so that possible locations would be correctly unplaced.
     var events = PersistentEvents.Active().FindAll(e =>
-      PersistentEvents.Touches(e, resetZones) && !IsProtected(ZoneSystem.GetZone(e.position)));
+      PersistentEvents.Touches(e, resetZones) && !ProtectedZones.Contains(ZoneSystem.GetZone(e.position)));
     if (events.Count > 0)
     {
-      PersistentEvents.Remove(events, PendingRemovals, IsProtected);
+      PersistentEvents.Remove(events, ProtectedZones);
       text += $" {events.Count} persistent event{(events.Count > 1 ? "s" : "")} removed.";
     }
     if (Failed > 0) text += " " + Failed + " errors.";
     Print(text);
     if (resetZones.Count == 0) return;
-    new ResetBorder(Context, BorderZones.Where(kvp => ZoneSystem.instance.IsZoneGenerated(kvp.Key) && !IsProtected(kvp.Key))
+    new ResetBorder(Context, BorderZones.Where(kvp => ZoneSystem.instance.IsZoneGenerated(kvp.Key) && !ProtectedZones.Contains(kvp.Key))
       .ToDictionary(kvp => kvp.Key, kvp => kvp.Value));
     ClutterSystem.instance?.ClearAll();
     Helper.RecalculateTerrain();

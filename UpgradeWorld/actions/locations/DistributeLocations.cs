@@ -70,7 +70,7 @@ public class DistributeLocations : ExecutedOperation
       foreach (var location in locations)
       {
         Print($"Generating locations {location.m_prefab.name}. This may take a while...");
-        yield return CapturePlacements(GenerateLocationsTimeSliced(this, location, sw, allowedZones, Args.SafeZones));
+        yield return CapturePlacements(GenerateLocationsTimeSliced(this, location, sw, allowedZones));
       }
     }
 
@@ -181,10 +181,10 @@ public class DistributeLocations : ExecutedOperation
   }
 
   internal static IEnumerator GenerateLocationsTimeSliced(BaseOperation op, ZoneSystem.ZoneLocation location,
-    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones, int safeZones = 0)
+    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones)
   {
     var seed = WorldGenerator.instance.GetSeed() + location.m_prefab.name.GetStableHashCode();
-    using var generation = GenerateLocations(op, location, timeSliceStopwatch, allowedZones, safeZones);
+    using var generation = GenerateLocations(op, location, timeSliceStopwatch, allowedZones);
     UnityEngine.Random.State? placementState = null;
     while (true)
     {
@@ -208,7 +208,7 @@ public class DistributeLocations : ExecutedOperation
 
   // Copy of vanilla (keep in sync) using AllowedZones instead of IsZoneGenerated and different logging.
   private static IEnumerator<object?> GenerateLocations(BaseOperation op, ZoneSystem.ZoneLocation location,
-    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones, int safeZones)
+    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones)
   {
     void Print(string value) => op.Print(value);
     var zs = ZoneSystem.instance;
@@ -382,7 +382,7 @@ public class DistributeLocations : ExecutedOperation
                 if (surround < cutoff)
                   continue;
               }
-              if (zs.m_locationInstances.ContainsKey(zoneID) || PlayerBaseFilterer.HasBase(zoneID, safeZones)) break;
+              if (zs.m_locationInstances.ContainsKey(zoneID)) break;
               if (!zs.m_locations.Contains(location)) yield break;
               zs.RegisterLocation(location, randomPointInZone, false);
               placed++;

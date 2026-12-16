@@ -15,8 +15,7 @@ public class CleanLocations : EntityOperation
   private ZDO[] Clean(FiltererParameters args, bool locationsOnly)
   {
     var zs = ZoneSystem.instance;
-    var pending = PendingRemovals;
-    var all = ZDOMan.instance.m_objectsByID.Values.Where(zdo => !pending.Contains(zdo.m_uid));
+    var all = ZDOMan.instance.m_objectsByID.Values.Where(zdo => !Helper.IsDestroyed(zdo.m_uid));
     var objects = args.FilterZdos(locationsOnly ? all.Where(IsMissingProxy) : all, false).ToArray();
     var proxies = (locationsOnly ? objects : objects.Where(IsMissingProxy)).ToHashSet();
     var proxyZones = proxies.Select(zdo => ZoneSystem.GetZone(zdo.GetPosition())).ToHashSet();
@@ -49,7 +48,7 @@ public class CleanLocations : EntityOperation
     if (locationsOnly || toRemove.Length > 0)
       Print($"Removed {toRemove.Length} missing location entries.");
 
-    var removed = Helper.RemoveZDOs(proxies, pending).Count();
+    var removed = Helper.RemoveZDOs(proxies).Count;
     if (locationsOnly || removed > 0)
       Print($"Removed {removed} missing location object{S(removed)}.");
     return objects;

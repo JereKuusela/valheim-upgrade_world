@@ -13,6 +13,7 @@ public abstract class LocationOperation : ZoneOperation
     args.TargetZones = TargetZones.Generated;
     Filterers = FiltererFactory.Create(args);
   }
+  protected override void OnStart() => ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
   protected override bool ExecuteZone(Vector2s zone)
   {
     var zs = ZoneSystem.instance;
@@ -24,7 +25,7 @@ public abstract class LocationOperation : ZoneOperation
     }
     try
     {
-      if (hasLocation && !PlayerBaseFilterer.HasBase(zone, Args.SafeZones) && ExecuteLocation(zone, location)) Operated++;
+      if (hasLocation && !ProtectedZones.Contains(zone) && ExecuteLocation(zone, location)) Operated++;
       return true;
     }
     finally { Zones.ReleaseZone(zone); }
@@ -52,20 +53,17 @@ public abstract class LocationOperation : ZoneOperation
     var root = zs.m_zones[zone].m_root;
     var zonePos = ZoneSystem.GetZonePos(zone);
     var heightmap = Zones.GetHeightmap(root);
-    var isProtected = PlayerBaseFilterer.Protection(Args.SafeZones);
-    ClearLocation(zone, location, clearRadius, isProtected);
+    ClearLocation(zone, location, clearRadius);
     location.m_placed = false;
     if (!Helper.IsCurrentLocation(zone, location)) return false;
     var resetRadius = Args.TerrainReset == 0f ? location.m_location.m_exteriorRadius : Args.TerrainReset;
-    var protectedZones = isProtected == null ? null : new HashSet<Vector2s>();
-    ResetTerrain.Execute(location.m_position, resetRadius, PendingRemovals, isProtected, protectedZones);
-    if (!Helper.IsCurrentLocation(zone, location) || PlayerBaseFilterer.HasBase(zone, Args.SafeZones) ||
-      !CheckLocation(zone, location.m_location)) return false;
+    ResetTerrain.Execute(location.m_position, resetRadius, ProtectedZones);
+    if (!Helper.IsCurrentLocation(zone, location) || !CheckLocation(zone, location.m_location)) return false;
     List<UnityEngine.GameObject> spawnedObjects = [];
     // The old location's terrain may still be applied until the end of the frame.
     var previousArea = ResetTerrain.SpawnArea;
     var wasGhostInit = ZNetView.m_ghostInit;
-    ResetTerrain.SpawnArea = (location.m_position, resetRadius, protectedZones);
+    ResetTerrain.SpawnArea = (location.m_position, resetRadius, ProtectedZones);
     try
     {
       zs.PlaceLocations(zone, zonePos, root.transform, heightmap, [], ZoneSystem.SpawnMode.Ghost, spawnedObjects);

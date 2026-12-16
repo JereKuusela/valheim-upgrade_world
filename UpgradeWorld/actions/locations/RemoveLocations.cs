@@ -17,6 +17,7 @@ public class RemoveLocations : ExecutedOperation
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
     var zs = ZoneSystem.instance;
+    ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
     var proxies = ZDOMan.instance.m_objectsByID.Values.Where(IsLiveLocationProxy)
       .ToLookup(zdo => ZoneSystem.GetZone(zdo.GetPosition()));
     var zones = zs.m_locationInstances.Keys.Union(proxies.Select(group => group.Key))
@@ -50,18 +51,16 @@ public class RemoveLocations : ExecutedOperation
   {
     var name = Helper.LocationName(location);
     if (Ids.Count > 0 && !Ids.Contains(name)) return false;
-    if (!Args.FilterPosition(position, false) || PlayerBaseFilterer.HasBase(zone, Args.SafeZones) || !Args.Roll()) return false;
-    var pending = PendingRemovals;
-    var isProtected = PlayerBaseFilterer.Protection(Args.SafeZones);
+    if (!Args.FilterPosition(position, false) || ProtectedZones.Contains(zone) || !Args.Roll()) return false;
     if (location != null)
     {
       Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectReset ?? location.m_exteriorRadius, location.m_interiorRadius > 0f,
-        removeProxy: null, pending: pending, isProtected: isProtected);
+        removeProxy: null, protectedZones: ProtectedZones);
       if (Args.TerrainReset != 0f || !proxies.Any())
-        ResetTerrain.Execute(position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, pending, isProtected);
+        ResetTerrain.Execute(position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, ProtectedZones);
       AddPin(position);
     }
-    foreach (var proxy in proxies) Helper.RemoveZDO(proxy, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
+    Helper.RemoveZDOs(proxies, ProtectedZones);
     if (Settings.Verbose)
       Print($"Location {(name.Length > 0 ? name : "???")} removed at {zone}.");
     return true;
