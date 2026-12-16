@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace UpgradeWorld;
 /// <summary>Removes missing objects from the world.</summary>
 public class CleanObjects : EntityOperation
@@ -10,13 +12,12 @@ public class CleanObjects : EntityOperation
   private void Clean(ZDO[] zdos, bool alwaysPrint)
   {
     var scene = ZNetScene.instance;
+    var missing = zdos.Where(zdo => !scene.m_namedPrefabs.ContainsKey(zdo.m_prefab));
 
     var removed = 0;
-    foreach (var zdo in zdos)
+    foreach (var zdo in Helper.RemoveZDOs(missing))
     {
-      if (scene.m_namedPrefabs.ContainsKey(zdo.m_prefab)) continue;
       AddPin(zdo.m_position);
-      Helper.RemoveZDO(zdo);
       removed++;
       if (Settings.Verbose)
         Print($"Removed missing object {zdo.m_prefab} at {zdo.m_position}.");
