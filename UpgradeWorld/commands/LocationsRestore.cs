@@ -11,9 +11,10 @@ public class LocationsRestoreCommand
       if (Helper.IsClient(args)) return;
       if (!pars.Valid(args.Context)) return;
       var explored = pars.Explored == true;
-      Executor.AddOperation(new RestoreLocations(args.Context, pars.Ids, pars, explored), !explored && pars.Start);
+      var restore = new RestoreLocations(args.Context, pars.Ids, pars, explored);
+      Executor.AddOperation(restore, !explored && pars.Start);
       if (explored)
-        Executor.AddOperation(new SpawnLocations(args.Context, pars.Ids, pars), pars.Start);
+        Executor.AddOperation(new SpawnLocations(args.Context, pars.Ids, pars) { SelectedLocations = restore.LocationsToSpawn }, pars.Start);
     }, LocationOperation.AllIds);
   }
 }
