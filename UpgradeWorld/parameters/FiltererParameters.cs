@@ -33,7 +33,7 @@ public class FiltererParameters
   public Minimap.PinType? Pin;
   public bool? Explored;
   public List<string> Unhandled = [];
-  private bool HasLocationFilter;
+  private readonly bool HasLocationFilter;
   public bool IsBiomeValid(Heightmap.Biome biome) => Biomes.Count() == 0 || Biomes.Contains(biome);
   public bool IsBiomeValid(Vector3 pos) => IsBiomeValid(WorldGenerator.instance.GetBiome(pos));
   public bool IsBiomeValid(Vector2 pos) => IsBiomeValid(WorldGenerator.instance.GetBiome(pos.x, pos.y));

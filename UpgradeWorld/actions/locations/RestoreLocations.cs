@@ -12,6 +12,7 @@ public class RestoreLocations : ExecutedOperation
   readonly HashSet<string> Ids;
   readonly FiltererParameters Args;
   internal readonly Dictionary<Vector2s, ZoneSystem.LocationInstance> LocationsToSpawn = [];
+  internal double AttemptMultiplier = 1;
   int Added = 0;
   int Moved = 0;
   int Removed = 0;
@@ -36,13 +37,15 @@ public class RestoreLocations : ExecutedOperation
     var ordered = Definitions().OrderByDescending(loc => loc.m_prioritized).ToList();
     var targets = ordered.Where(Requested).ToHashSet();
     Print("Generating a temporary location registry. This may take a while...");
-    var useLpa = LPA.IsAvailable();
+    var lpaAvailable = LPA.IsAvailable();
+    var useLpa = lpaAvailable && AttemptMultiplier == 1;
     if (useLpa)
       yield return temporary.Run(LPA.RunCustomPlacement(ordered.ToDictionary(loc => loc, loc => loc.m_quantity), allowedZones));
     else
     {
+      if (lpaAvailable) Print("Using built-in placement to apply the attempts multiplier.");
       foreach (var location in ordered)
-        yield return temporary.Run(DistributeLocations.GenerateLocationsTimeSliced(this, location, sw, allowedZones));
+        yield return temporary.Run(DistributeLocations.GenerateLocationsTimeSliced(this, location, sw, allowedZones, AttemptMultiplier));
     }
     if (Hud.instance)
       Hud.instance.m_loadingIndicator.SetShowProgress(false);

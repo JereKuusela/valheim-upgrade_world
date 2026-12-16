@@ -2,9 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace UpgradeWorld;
+
 public class ChanceFilterer(float chance) : IZoneFilterer
 {
-  private static Random random = new();
+  private static readonly Random random = new();
   public float Chance = chance;
 
   public Vector2s[] FilterZones(Vector2s[] zones, ref List<string> messages)

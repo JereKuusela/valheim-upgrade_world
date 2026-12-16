@@ -6,7 +6,7 @@ namespace UpgradeWorld;
 
 public class IdParameters : FiltererParameters
 {
-  private List<string> Include = [];
+  private readonly List<string> Include = [];
   public readonly List<string> Ignore = [];
   public HashSet<string> VegIds() => VegetationOperation.GetIds(Include, Ignore);
   public HashSet<string> Ids() => [.. Include];

@@ -13,6 +13,7 @@ public class DistributeLocations : ExecutedOperation
   private readonly HashSet<string> RequestedIds;
   private HashSet<string> Ids = [];
   public float Chance = 1f;
+  internal double AttemptMultiplier = 1;
   public int Added = 0;
   private int Total = 0;
   public static HashSet<Vector2s> AllowedZones = [];
@@ -58,7 +59,8 @@ public class DistributeLocations : ExecutedOperation
     foreach (var entry in UnplacedLocations(allowedZones))
       Allocations[entry.Key] = entry.Value;
 
-    var useLpa = LPA.IsAvailable();
+    var lpaAvailable = LPA.IsAvailable();
+    var useLpa = lpaAvailable && AttemptMultiplier == 1;
     if (useLpa)
     {
       Print("LPA detected. Handing off spatial allocation.");
@@ -66,10 +68,11 @@ public class DistributeLocations : ExecutedOperation
     }
     else
     {
+      if (lpaAvailable) Print("Using built-in placement to apply the attempts multiplier.");
       foreach (var location in locations)
       {
         Print($"Generating locations {location.m_prefab.name}. This may take a while...");
-        yield return CapturePlacements(GenerateLocationsTimeSliced(this, location, sw, allowedZones));
+        yield return CapturePlacements(GenerateLocationsTimeSliced(this, location, sw, allowedZones, AttemptMultiplier));
       }
     }
 
@@ -180,10 +183,10 @@ public class DistributeLocations : ExecutedOperation
   }
 
   internal static IEnumerator GenerateLocationsTimeSliced(BaseOperation op, ZoneSystem.ZoneLocation location,
-    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones)
+    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones, double attemptMultiplier = 1)
   {
     var seed = WorldGenerator.instance.GetSeed() + location.m_prefab.name.GetStableHashCode();
-    using var generation = GenerateLocations(op, location, timeSliceStopwatch, allowedZones);
+    using var generation = GenerateLocations(op, location, timeSliceStopwatch, allowedZones, attemptMultiplier);
     UnityEngine.Random.State? placementState = null;
     while (true)
     {
@@ -207,7 +210,7 @@ public class DistributeLocations : ExecutedOperation
 
   // Copy of vanilla (keep in sync) using AllowedZones instead of IsZoneGenerated and different logging.
   private static IEnumerator<object?> GenerateLocations(BaseOperation op, ZoneSystem.ZoneLocation location,
-    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones)
+    Stopwatch timeSliceStopwatch, HashSet<Vector2s> allowedZones, double attemptMultiplier)
   {
     void Print(string value) => op.Print(value);
     var zs = ZoneSystem.instance;
@@ -224,7 +227,7 @@ public class DistributeLocations : ExecutedOperation
     int errorAltBiomeMissing = 0;
     int errorAltBiomeBlock = 0;
     float maxRadius = Mathf.Max(location.m_exteriorRadius, location.m_interiorRadius);
-    int attempts = location.m_prioritized ? 60000 : 12000;
+    int attempts = (int)Math.Min(int.MaxValue, Math.Ceiling((location.m_prioritized ? 60000 : 12000) * attemptMultiplier));
     int iterations = 0;
     int placed = zs.CountNrOfLocation(location);
     float maxRange = 10000f;

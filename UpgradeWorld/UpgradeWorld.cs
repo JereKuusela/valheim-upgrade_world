@@ -11,7 +11,7 @@ public class UpgradeWorld : BaseUnityPlugin
 {
   public const string GUID = "upgrade_world";
   public const string NAME = "Upgrade World";
-  public const string VERSION = "1.90";
+  public const string VERSION = "1.91";
 #nullable disable
   public static ManualLogSource Log;
 #nullable enable

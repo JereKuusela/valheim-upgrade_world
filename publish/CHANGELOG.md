@@ -1,3 +1,9 @@
+- v1.91
+  - Adds new parameter `attempts` to `locations_add` and `locations_restore` commands.
+  - Fixes terrain operations not handling new snow timestamp. Thanks JPValheim!
+  - Fixes handling of EWD location clones and blueprint locations. Thanks JPValheim!
+  - Fixes `locations_add` spawning already existing unplaced locations that it didn't spawn itself. Thanks JPValheim!
+
 - v1.90
   - Fixes location IDs working without Expand World Data mod (which removes invalid locations).
   - Fixes `location_register` and `location_unregister` commands to also set relevant caches. Thanks JPValheim!

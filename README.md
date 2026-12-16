@@ -126,6 +126,8 @@ Overview of available commands (remember that tab key can be used for autocomple
 - `events_remove [id1,id2,...] [...args]`: Removes persistent events and their objects.
   - Events are selected by their center position, regardless of the zone being generated.
 - `locations_add [id1,id2,...] [...args]`: Adds locations to already explored areas. `chance` determines how many of the locations are added.
+  - `attempts=2` doubles the placement attempt budget without changing the target quantity. The default is `1`, and positive fractions such as `0.5` reduce the budget.
+  - Values other than `1` use built-in placement instead of Location Placement Accelerator (LPA).
 - `locations_count [id1,id2,...] [...args]`: Counts locations. If no ids given then counts all locations.
 - `locations_list [id1,id2,...] [...args]`: Lists locations showing their position and biome.
 - `location_register [id] [x,z,y=player position]`: Registers a location to the database (without spawning it). If the location already exists, then its position is automatically used.
@@ -137,6 +139,7 @@ Overview of available commands (remember that tab key can be used for autocomple
   - `chance` determines how many of the locations are reseted.
 - `locations_restore [id1,id2,...] [...args]`: Moves locations to the places they would have in a fresh world.
   - Generates a fresh location registry and applies the positions of the given ids to unexplored zones.
+  - `attempts=2` doubles the placement attempt budget when building the temporary registry. The default is `1`; other values use built-in placement instead of LPA and may produce different results from normal world generation.
   - With `explored=true`, explored zones are also updated: old locations are removed and the new ones are spawned.
   - Other locations in the way are replaced. Placed ones are only replaced with `explored=true`.
 - `locations_swap [new id,id1,id2,...] [...args]`: Replaces locations with a new one.

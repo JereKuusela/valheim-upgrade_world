@@ -5,6 +5,7 @@ namespace UpgradeWorld;
 ///<summary>Filters zones based on whether they include a player base item.</summary>
 public class PlayerBaseFilterer(int size) : IZoneFilterer
 {
+  // Note: Cache means that protection changes during operations are not immediately reflected.
   private static HashSet<Vector2s>? cached;
   private static int cachedSize = 0;
   private static DateTime cachedAt;

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Service;
 
@@ -6,7 +8,7 @@ namespace UpgradeWorld;
 
 public class LocationIdParameters : FiltererParameters
 {
-  private List<string> Include = [];
+  private readonly List<string> Include = [];
   private readonly List<string> Ignore = [];
   public HashSet<string> Ids = [];
   public bool Log = false;
@@ -31,6 +33,22 @@ public class LocationIdParameters : FiltererParameters
       else continue;
       Unhandled.Remove(par);
     }
+  }
+  internal bool TryReadAttemptMultiplier(Terminal terminal, out double attemptMultiplier)
+  {
+    const string prefix = "attempts=";
+    attemptMultiplier = 1;
+    foreach (var parameter in Unhandled.Where(value => value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+    {
+      if (!double.TryParse(parameter.Substring(prefix.Length), NumberStyles.Float, CultureInfo.InvariantCulture, out attemptMultiplier) ||
+        !(attemptMultiplier > 0) || double.IsInfinity(attemptMultiplier))
+      {
+        Helper.Print(terminal, ServerExecution.User, "Error: attempts must be a positive number.");
+        return false;
+      }
+      Unhandled.Remove(parameter);
+    }
+    return true;
   }
   public override IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) =>
     base.FilterLocations(locations.Where(location => Helper.LocationName(location.m_location) is { Length: > 0 } name &&
