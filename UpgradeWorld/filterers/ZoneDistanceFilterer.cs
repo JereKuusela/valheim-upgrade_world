@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 namespace UpgradeWorld;
@@ -13,26 +12,14 @@ public class ZoneDistanceFilterer : IZoneFilterer
     Center = center;
     MinDistance = minDistance;
     MaxDistance = maxDistance;
-    if (MaxDistance == 0 && MinDistance > 0) MaxDistance = int.MaxValue;
   }
   public Vector2s[] FilterZones(Vector2s[] zones, ref List<string> messages)
   {
     var amount = zones.Length;
-    zones = FilterByAdjacent(zones, Center, MinDistance, MaxDistance);
+    zones = [.. zones.Where(zone => Zones.IsWithin(Center, zone, MinDistance, MaxDistance))];
     var skipped = amount - zones.Length;
     if (skipped > 0) messages.Add(skipped + " skipped by being at wrong distance");
     return zones;
-  }
-  /// <summary>Returns only zones that are within a given adjacencty to a given center zone.</summary>
-  private static Vector2s[] FilterByAdjacent(Vector2s[] zones, Vector2s centerZone, int minDistance, int maxDistance)
-  {
-    return [.. zones.Where(zone => {
-      var withinMinX = Math.Abs(centerZone.x - zone.x) >= minDistance;
-      var withinMinY = Math.Abs(centerZone.y - zone.y) >= minDistance;
-      var withinMaxX = Math.Abs(centerZone.x - zone.x) <= maxDistance;
-      var withinMaxY = Math.Abs(centerZone.y - zone.y) <= maxDistance;
-      return (withinMinX || withinMinY) && withinMaxX && withinMaxY;
-    })];
   }
 }
 
