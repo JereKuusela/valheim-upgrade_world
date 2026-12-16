@@ -5,13 +5,50 @@ namespace UpgradeWorld;
 ///<summary>Base class for all operations. Only provides basic utilities.</summary>
 public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = null)
 {
-  protected int LocationProxyHash = "LocationProxy".GetStableHashCode();
+  protected static readonly int LocationReferenceHash = "locationreference".GetStableHashCode();
+  protected int LocationProxyHash = Helper.LocationProxyHash;
   protected int LocationHash = "location".GetStableHashCode();
   protected Terminal Context = context ?? Console.instance;
   public ZRpc? User = ServerExecution.User;
   protected readonly List<Vector3> Pins = [];
   // Set while a wrapper operation runs nested operations, so their pins are printed by the wrapper.
   protected static List<Vector3>? SharedPins;
+  private HashSet<ZDOID>? pendingRemovals;
+  protected HashSet<ZDOID> PendingRemovals => pendingRemovals ??= ZDOMan.instance.m_destroySendList.ToHashSet();
+
+  protected bool IsLiveLocationProxy(ZDO zdo) => zdo.m_prefab == LocationProxyHash && !PendingRemovals.Contains(zdo.m_uid);
+
+  protected static (int Native, int Reference) GetProxyLocationIds(ZDO proxy)
+  {
+    var hash = proxy.GetInt(ZDOVars.s_location);
+    var reference = proxy.GetInt(LocationReferenceHash);
+    return (hash, reference == 0 ? hash : reference);
+  }
+
+  protected internal static int GetProxyLocationHash(ZDO proxy, bool fallbackToNative = false)
+  {
+    var (hash, reference) = GetProxyLocationIds(proxy);
+    if (hash == 0 || hash == reference) return reference;
+    var zs = ZoneSystem.instance;
+    var clone = zs.GetLocation(reference);
+    if (clone == null)
+    {
+      var pos = proxy.GetPosition();
+      if (zs.m_locationInstances.TryGetValue(ZoneSystem.GetZone(pos), out var saved) &&
+          Helper.LocationName(saved.m_location) is { Length: > 0 } name && name.GetStableHashCode() == reference &&
+          SamePositionXZ(pos, saved.m_position))
+        clone = saved.m_location;
+    }
+    if (clone == null) return fallbackToNative ? hash : reference;
+    var prefab = zs.GetLocation(hash);
+    return prefab == null || clone.m_prefab.m_assetID.Equals(prefab.m_prefab.m_assetID) ? reference : hash;
+  }
+
+  private static bool SamePositionXZ(Vector3 a, Vector3 b) => a.x == b.x && a.z == b.z;
+
+  protected bool MatchesLocationProxy(ZDO proxy, ZoneSystem.LocationInstance instance, bool fallbackToNative = false) =>
+    SamePositionXZ(proxy.GetPosition(), instance.m_position) && Helper.LocationName(instance.m_location) is { Length: > 0 } name &&
+    GetProxyLocationHash(proxy, fallbackToNative) == name.GetStableHashCode();
 
   public void Print(string value, bool addDot = true)
   {

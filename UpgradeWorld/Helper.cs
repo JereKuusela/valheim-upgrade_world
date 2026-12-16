@@ -25,6 +25,9 @@ public static class Helper
     if (location != null) ZoneSystem.instance.RegisterLocation(location, position, placed);
   }
 
+  internal static bool IsCurrentLocation(Vector2s zone, ZoneSystem.LocationInstance location) =>
+    ZoneSystem.instance.m_locationInstances.TryGetValue(zone, out var current) && current.Equals(location);
+
   internal static bool UnregisterLocation(Vector2s zone, out ZoneSystem.LocationInstance instance)
   {
     var zs = ZoneSystem.instance;
@@ -112,6 +115,29 @@ public static class Helper
       var delta = center - pos;
       delta.y = 0;
       if (pos.y > 4000f || delta.magnitude < distance) RemoveZDO(zdo);
+    }
+  }
+  /// <summary>Clears entities too close to a given position.</summary>
+  internal static void ClearZDOsWithinDistance(Vector2s zone, Vector3 center, float distance, bool interior,
+    Func<ZDO, bool>? removeProxy, HashSet<ZDOID> pending, Func<Vector2s, bool>? isProtected = null)
+  {
+    var clearObjects = distance != 0f && (distance > 0f || interior);
+    if (!clearObjects && removeProxy == null) return;
+    var sectorObjects = GetZDOs(zone);
+    if (sectorObjects == null) return;
+    foreach (var zdo in sectorObjects)
+    {
+      if (zdo.m_prefab == LocationProxyHash)
+      {
+        if (removeProxy?.Invoke(zdo) == true) RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
+        continue;
+      }
+      if (!clearObjects || zdo.m_prefab == Settings.ZoneControlHash || zdo.m_prefab == Settings.TerrainCompilerHash) continue;
+      var pos = zdo.GetPosition();
+      var delta = center - pos;
+      delta.y = 0;
+      if ((interior && pos.y > 4000f) || delta.magnitude < distance)
+        RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
     }
   }
   /// <summary>Returns the player's position while also handling the server-side.</summary>

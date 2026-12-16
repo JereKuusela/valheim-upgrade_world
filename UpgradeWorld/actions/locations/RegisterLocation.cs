@@ -20,8 +20,8 @@ public class RegisterLocation : BaseOperation
     {
       foreach (var zdo in zdos)
       {
-        if (zdo.m_prefab != LocationProxyHash) continue;
-        if (zdo.GetInt(LocationHash) != hash) continue;
+        if (!IsLiveLocationProxy(zdo)) continue;
+        if (GetProxyLocationHash(zdo) != hash) continue;
         position = zdo.GetPosition();
         Print($"Using position {Helper.PrintVectorXZY(position)} of already existing location.");
         break;
