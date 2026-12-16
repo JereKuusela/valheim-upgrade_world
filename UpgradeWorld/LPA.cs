@@ -12,6 +12,7 @@
 */
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using BepInEx.Bootstrap;
 
@@ -40,6 +41,15 @@ internal static class LPA
       _isAvailable = CheckIsAvailable();
     }
     return _isAvailable;
+  }
+
+  internal static ZoneSystem.ZoneLocation? FindOriginal(ZoneSystem.ZoneLocation placement, IEnumerable<ZoneSystem.ZoneLocation> definitions)
+  {
+    var matches = definitions.Where(loc => loc.m_prefab.name == placement.m_prefab.name &&
+      loc.m_prefab.m_assetID == placement.m_prefab.m_assetID && loc.m_biome == placement.m_biome &&
+      loc.AltBiomeParent == placement.AltBiomeParent && loc.m_group == placement.m_group && loc.m_groupMax == placement.m_groupMax)
+      .Take(2).ToArray();
+    return matches.Length == 1 ? matches[0] : null;
   }
 
   private static bool CheckIsAvailable()

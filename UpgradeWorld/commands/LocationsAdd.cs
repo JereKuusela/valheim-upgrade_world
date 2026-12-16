@@ -11,9 +11,10 @@ public class LocationsAddCommand
       if (Helper.IsClient(args)) return;
       if (!pars.Valid(args.Context)) return;
       var spawn = pars.Explored != false;
-      Executor.AddOperation(new DistributeLocations(args.Context, pars.Ids, pars, pars.Explored), !spawn && pars.Start);
+      var distribution = new DistributeLocations(args.Context, pars.Ids, pars, pars.Explored);
+      Executor.AddOperation(distribution, !spawn && pars.Start);
       if (spawn)
-        Executor.AddOperation(new SpawnLocations(args.Context, pars.Ids, pars), pars.Start);
+        Executor.AddOperation(new SpawnLocations(args.Context, pars.Ids, pars) { SelectedLocations = distribution.LocationsToSpawn }, pars.Start);
     }, LocationOperation.AllIds);
   }
 }

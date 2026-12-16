@@ -51,7 +51,7 @@ public class RestoreLocations : ExecutedOperation
       else
       {
         foreach (var location in ordered)
-          yield return DistributeLocations.GenerateLocationsTimeSliced(this, location, sw);
+          yield return DistributeLocations.GenerateLocationsTimeSliced(this, location, sw, DistributeLocations.AllowedZones);
       }
       if (Hud.instance)
         Hud.instance.m_loadingIndicator.SetShowProgress(false);
