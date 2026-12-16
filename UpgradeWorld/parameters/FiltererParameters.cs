@@ -177,11 +177,13 @@ public class FiltererParameters
   public virtual IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, bool checkExcludedZones) => zdos
     .Where(zdo => FilterPosition(zdo.GetPosition(), checkExcludedZones) && Roll());
 
-  public IEnumerable<ZDO> LimitZdos(IEnumerable<ZDO> zdos)
+  public IEnumerable<ZDO> LimitZdos(IEnumerable<ZDO> zdos) => LimitResults(zdos, zdo => zdo.GetPosition());
+
+  internal IEnumerable<T> LimitResults<T>(IEnumerable<T> results, Func<T, Vector3> getPosition)
   {
-    if (Limit <= 0) return zdos;
+    if (Limit <= 0) return results;
     Vector3 pos = Pos.HasValue ? new(Pos.Value.x, 0, Pos.Value.y) : Zone.HasValue ? ZoneSystem.GetZonePos(Zone.Value) : Vector3.zero;
-    return zdos.OrderBy(zdo => Utils.DistanceXZ(zdo.GetPosition(), pos)).Take(Limit);
+    return results.OrderBy(result => Utils.DistanceXZ(getPosition(result), pos)).Take(Limit);
   }
   public virtual IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) => locations.Where(location => FilterPosition(location.m_position, false));
 
