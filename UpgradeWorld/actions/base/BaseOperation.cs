@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -49,6 +50,10 @@ public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = nul
   protected bool MatchesLocationProxy(ZDO proxy, ZoneSystem.LocationInstance instance, bool fallbackToNative = false) =>
     SamePositionXZ(proxy.GetPosition(), instance.m_position) && Helper.LocationName(instance.m_location) is { Length: > 0 } name &&
     GetProxyLocationHash(proxy, fallbackToNative) == name.GetStableHashCode();
+
+  protected void ClearLocation(Vector2s zone, ZoneSystem.LocationInstance location, float radius, Func<Vector2s, bool>? isProtected) =>
+    Helper.ClearZDOsWithinDistance(zone, location.m_position, radius, location.m_location.m_interiorRadius > 0f,
+      proxy => MatchesLocationProxy(proxy, location), PendingRemovals, isProtected);
 
   public void Print(string value, bool addDot = true)
   {

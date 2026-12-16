@@ -81,5 +81,12 @@ public static class Zones
     UnityEngine.Object.Destroy(root);
     zones.m_zones.Remove(zone);
   }
+
+  internal static void ReleaseTemporaryZones()
+  {
+    var zones = ZoneSystem.instance;
+    if (!zones || !ZNetScene.instance || !LoadedZones.TryGetValue(zones, out var loaded)) return;
+    foreach (var zone in loaded.Keys.ToArray()) ReleaseZone(zone);
+  }
 }
 

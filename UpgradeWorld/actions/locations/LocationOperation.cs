@@ -16,18 +16,29 @@ public abstract class LocationOperation : ZoneOperation
   protected override bool ExecuteZone(Vector2s zone)
   {
     var zs = ZoneSystem.instance;
-    var locations = zs.m_locationInstances;
-    if (!locations.TryGetValue(zone, out var location)) return true;
-    if (zs.IsZoneLoaded(zone))
+    var hasLocation = zs.m_locationInstances.TryGetValue(zone, out var location);
+    if (hasLocation && !zs.IsZoneLoaded(zone))
     {
-      if (ExecuteLocation(zone, location)) Operated++;
-      Zones.ReleaseZone(zone);
+      Zones.PokeZone(zone);
+      return false;
+    }
+    try
+    {
+      if (hasLocation && !PlayerBaseFilterer.HasBase(zone, Args.SafeZones) && ExecuteLocation(zone, location)) Operated++;
       return true;
     }
-    Zones.PokeZone(zone);
-    return false;
+    finally { Zones.ReleaseZone(zone); }
   }
   protected abstract bool ExecuteLocation(Vector2s zone, ZoneSystem.LocationInstance location);
+
+  protected bool CheckLocation(Vector2s zone, ZoneSystem.ZoneLocation? location)
+  {
+    if (Helper.IsLocationAvailable(location)) return true;
+    var name = Helper.LocationName(location);
+    Print($"Location {(name.Length > 0 ? name : "???")} is missing at {zone}");
+    return false;
+  }
+
   protected override void OnEnd()
   {
     var text = $"{Operation} completed. {Operated} locations {Verb}.";
@@ -35,31 +46,40 @@ public abstract class LocationOperation : ZoneOperation
     Print(text);
   }
   /// <summary>Spawns a location to the game world.</summary>
-  protected void SpawnLocation(Vector2s zone, ZoneSystem.LocationInstance location, float clearRadius)
+  protected bool SpawnLocation(Vector2s zone, ZoneSystem.LocationInstance location, float clearRadius)
   {
     var zs = ZoneSystem.instance;
     var root = zs.m_zones[zone].m_root;
     var zonePos = ZoneSystem.GetZonePos(zone);
     var heightmap = Zones.GetHeightmap(root);
-    Helper.ClearAreaForLocation(zone, location, clearRadius);
+    var isProtected = PlayerBaseFilterer.Protection(Args.SafeZones);
+    ClearLocation(zone, location, clearRadius, isProtected);
+    location.m_placed = false;
+    if (!Helper.IsCurrentLocation(zone, location)) return false;
     var resetRadius = Args.TerrainReset == 0f ? location.m_location.m_exteriorRadius : Args.TerrainReset;
-    ResetTerrain.Execute(location.m_position, resetRadius);
-    zs.m_tempSpawnedObjects.Clear();
-    zs.m_tempClearAreas.Clear();
+    var protectedZones = isProtected == null ? null : new HashSet<Vector2s>();
+    ResetTerrain.Execute(location.m_position, resetRadius, PendingRemovals, isProtected, protectedZones);
+    if (!Helper.IsCurrentLocation(zone, location) || PlayerBaseFilterer.HasBase(zone, Args.SafeZones) ||
+      !CheckLocation(zone, location.m_location)) return false;
+    List<UnityEngine.GameObject> spawnedObjects = [];
     // The old location's terrain may still be applied until the end of the frame.
     var previousArea = ResetTerrain.SpawnArea;
-    ResetTerrain.SpawnArea = (location.m_position, resetRadius);
+    var wasGhostInit = ZNetView.m_ghostInit;
+    ResetTerrain.SpawnArea = (location.m_position, resetRadius, protectedZones);
     try
     {
-      zs.PlaceLocations(zone, zonePos, root.transform, heightmap, zs.m_tempClearAreas, ZoneSystem.SpawnMode.Ghost, zs.m_tempSpawnedObjects);
+      zs.PlaceLocations(zone, zonePos, root.transform, heightmap, [], ZoneSystem.SpawnMode.Ghost, spawnedObjects);
     }
     finally
     {
       ResetTerrain.SpawnArea = previousArea;
+      ZNetView.m_ghostInit = wasGhostInit;
+      foreach (var obj in spawnedObjects)
+        UnityEngine.Object.Destroy(obj);
     }
-    foreach (var obj in zs.m_tempSpawnedObjects)
-      UnityEngine.Object.Destroy(obj);
-    zs.m_tempSpawnedObjects.Clear();
+    if (!zs.m_locationInstances.TryGetValue(zone, out var placed) || !placed.m_placed) return false;
+    Helper.SetLocation(zone, placed.m_location, placed.m_position, true);
+    return true;
   }
   public static HashSet<string> Ids(IEnumerable<string> ids, IEnumerable<string> ignore)
   {
