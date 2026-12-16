@@ -41,29 +41,8 @@ public class RestoreLocations : ExecutedOperation
       yield return temporary.Run(LPA.RunCustomPlacement(ordered.ToDictionary(loc => loc, loc => loc.m_quantity), allowedZones));
     else
     {
-      Rebuild([]);
-      DistributeLocations.AllowedZones = [.. Zones.GetAllZones()];
-      // Same order and filtering as the vanilla generation.
-      var ordered = Helper.GetLocations()
-        .Where(loc => loc.m_enable && loc.m_quantity != 0)
-        .OrderByDescending(loc => loc.m_prioritized)
-        .ToList();
-      Print("Generating a temporary location registry. This may take a while...");
-      if (LPA.IsAvailable())
-        yield return LPA.RunCustomPlacement(ordered.ToDictionary(loc => loc, loc => loc.m_quantity), DistributeLocations.AllowedZones);
-      else
-      {
-        foreach (var location in ordered)
-          yield return DistributeLocations.GenerateLocationsTimeSliced(this, location, sw, DistributeLocations.AllowedZones);
-      }
-      if (Hud.instance)
-        Hud.instance.m_loadingIndicator.SetShowProgress(false);
-      var fresh = new Dictionary<Vector2s, ZoneSystem.LocationInstance>(zs.m_locationInstances);
-      // Filters that depend on the registry must see the old one.
-      zs.m_locationInstances = new(old);
-      var merged = Merge(old, fresh);
-      Rebuild(merged);
-      done = true;
+      foreach (var location in ordered)
+        yield return temporary.Run(DistributeLocations.GenerateLocationsTimeSliced(this, location, sw, allowedZones));
     }
     if (Hud.instance)
       Hud.instance.m_loadingIndicator.SetShowProgress(false);
