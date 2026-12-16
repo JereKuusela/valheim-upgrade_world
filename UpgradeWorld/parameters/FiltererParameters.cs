@@ -147,7 +147,7 @@ public class FiltererParameters
     return true;
   }
 
-  public bool FilterPosition(Vector3 pos, bool checkExcludedZones)
+  public bool FilterPosition(Vector3 pos)
   {
     if (Biomes.Count() > 0 && !IsBiomeValid(pos)) return false;
     if (NoEdges && WorldGenerator.instance.GetBiomeArea(pos) != Heightmap.BiomeArea.Median) return false;
@@ -164,7 +164,6 @@ public class FiltererParameters
       if (MinDistance > 0 && Utils.DistanceXZ(pos, position) < MinDistance) return false;
       if (MaxDistance > 0 && Utils.DistanceXZ(pos, position) > MaxDistance) return false;
     }
-    if (checkExcludedZones && PlayerBaseFilterer.ExcludedZones.Contains(ZoneSystem.GetZone(pos))) return false;
     if (LocationIds.Count > 0)
     {
       var zone = ZoneSystem.GetZone(pos);
@@ -174,8 +173,8 @@ public class FiltererParameters
     }
     return true;
   }
-  public virtual IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, bool checkExcludedZones) => zdos
-    .Where(zdo => FilterPosition(zdo.GetPosition(), checkExcludedZones) && Roll());
+  public virtual IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos) => zdos
+    .Where(zdo => FilterPosition(zdo.GetPosition()) && Roll());
 
   public IEnumerable<ZDO> LimitZdos(IEnumerable<ZDO> zdos) => LimitResults(zdos, zdo => zdo.GetPosition());
 
@@ -185,7 +184,7 @@ public class FiltererParameters
     Vector3 pos = Pos.HasValue ? new(Pos.Value.x, 0, Pos.Value.y) : Zone.HasValue ? ZoneSystem.GetZonePos(Zone.Value) : Vector3.zero;
     return results.OrderBy(result => Utils.DistanceXZ(getPosition(result), pos)).Take(Limit);
   }
-  public virtual IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) => locations.Where(location => FilterPosition(location.m_position, false));
+  public virtual IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) => locations.Where(location => FilterPosition(location.m_position));
 
   public static string ZonesText(bool? explored) => explored switch
   {

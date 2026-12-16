@@ -17,7 +17,7 @@ public class RemoveLocations : ExecutedOperation
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
     var zs = ZoneSystem.instance;
-    ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
+    ProtectedZones = PlayerBaseFilterer.Find(Args.SafeZones);
     var proxies = ZDOMan.instance.m_objectsByID.Values.Where(IsLiveLocationProxy)
       .ToLookup(zdo => ZoneSystem.GetZone(zdo.GetPosition()));
     var zones = zs.m_locationInstances.Keys.Union(proxies.Select(group => group.Key))
@@ -51,7 +51,7 @@ public class RemoveLocations : ExecutedOperation
   {
     var name = Helper.LocationName(location);
     if (Ids.Count > 0 && !Ids.Contains(name)) return false;
-    if (!Args.FilterPosition(position, false) || ProtectedZones.Contains(zone) || !Args.Roll()) return false;
+    if (!Args.FilterPosition(position) || ProtectedZones.Contains(zone) || !Args.Roll()) return false;
     if (location != null)
     {
       Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectReset ?? location.m_exteriorRadius, location.m_interiorRadius > 0f,

@@ -16,7 +16,7 @@ public class CleanLocations : EntityOperation
   {
     var zs = ZoneSystem.instance;
     var all = ZDOMan.instance.m_objectsByID.Values.Where(zdo => !Helper.IsDestroyed(zdo.m_uid));
-    var objects = args.FilterZdos(locationsOnly ? all.Where(IsMissingProxy) : all, false).ToArray();
+    var objects = args.FilterZdos(locationsOnly ? all.Where(IsMissingProxy) : all).ToArray();
     var proxies = (locationsOnly ? objects : objects.Where(IsMissingProxy)).ToHashSet();
     var proxyZones = proxies.Select(zdo => ZoneSystem.GetZone(zdo.GetPosition())).ToHashSet();
     var reservations = new List<(Vector2s Zone, Vector3 Position, ZDO[] Proxies)>();
@@ -24,7 +24,7 @@ public class CleanLocations : EntityOperation
     {
       var instance = entry.Value;
       var missing = !Helper.IsLocationAvailable(instance.m_location);
-      if ((!missing && !proxyZones.Contains(entry.Key)) || !args.FilterPosition(instance.m_position, false)) continue;
+      if ((!missing && !proxyZones.Contains(entry.Key)) || !args.FilterPosition(instance.m_position)) continue;
       var matching = Helper.GetZDOs(entry.Key)?.Where(zdo => IsLiveLocationProxy(zdo) &&
         MatchesLocationProxy(zdo, instance, fallbackToNative: true)).ToArray() ?? [];
       if (missing || matching.Length > 0) reservations.Add((entry.Key, instance.m_position, matching));

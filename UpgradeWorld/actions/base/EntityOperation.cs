@@ -65,6 +65,6 @@ public abstract class EntityOperation(Terminal context, Minimap.PinType? pin) : 
   // ZDOID variants: use these when the result is stored and processed later (e.g. across frames), since the ZDO may be removed or recycled by then.
   public static ZDOID[] GetZDOIDs(DataParameters args, HashSet<int> prefabs) => [.. GetZDOs(args, prefabs).Select(zdo => zdo.m_uid)];
 
-  public static IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, DataParameters args) => args.LimitZdos(args.FilterZdos(zdos, false));
-  public static IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, FiltererParameters args) => args.LimitZdos(args.FilterZdos(zdos, false));
+  public static IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, DataParameters args) => args.LimitZdos(args.FilterZdos(zdos));
+  public static IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, FiltererParameters args) => args.LimitZdos(args.FilterZdos(zdos));
 }

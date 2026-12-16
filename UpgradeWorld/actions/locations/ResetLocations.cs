@@ -27,7 +27,8 @@ public class RegenerateLocations : LocationOperation
   }
 
   private bool IsSelected(Vector2s zone) => ZoneSystem.instance.m_locationInstances.TryGetValue(zone, out var entry) &&
-    entry.m_placed && TargetIds.Contains(Helper.LocationName(entry.m_location)) && Args.FilterPosition(entry.m_position, Args.SafeZones > 0);
+    !ProtectedZones.Contains(zone) &&
+    entry.m_placed && TargetIds.Contains(Helper.LocationName(entry.m_location)) && Args.FilterPosition(entry.m_position);
 
   protected override bool ExecuteZone(Vector2s zone)
   {

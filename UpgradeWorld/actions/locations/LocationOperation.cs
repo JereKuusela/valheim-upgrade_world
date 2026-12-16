@@ -13,7 +13,6 @@ public abstract class LocationOperation : ZoneOperation
     args.TargetZones = TargetZones.Generated;
     Filterers = FiltererFactory.Create(args);
   }
-  protected override void OnStart() => ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
   protected override bool ExecuteZone(Vector2s zone)
   {
     var zs = ZoneSystem.instance;

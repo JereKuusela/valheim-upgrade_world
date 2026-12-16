@@ -24,12 +24,12 @@ public static class PersistentEvents
   /// <summary>Selects events by name and by the filters applied to the event center.</summary>
   public static List<PersistentEventSystem.ActivePersistentEvent> Select(IdParameters args)
   {
-    PlayerBaseFilterer.Update(args.SafeZones);
+    var protectedZones = PlayerBaseFilterer.Find(args.SafeZones);
     var ids = args.Ids();
     return [.. Active().Where(e =>
       (ids.Count == 0 || ids.Any(id => Helper.IsIncluded(id, e.internalName))) &&
       !args.Ignore.Any(id => Helper.IsIncluded(id, e.internalName)) &&
-      args.FilterPosition(e.position, true))];
+      !protectedZones.Contains(ZoneSystem.GetZone(e.position)) && args.FilterPosition(e.position))];
   }
 
   private static float Spread(PersistentEventSystem.ObjectSpawnSettings spawn, PersistentEventSystem.ActivePersistentEvent e)

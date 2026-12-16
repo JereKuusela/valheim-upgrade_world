@@ -13,7 +13,7 @@ public class CountLocations : EntityOperation
   {
     var zs = ZoneSystem.instance;
     var locs = args.FilterLocations(zs.m_locationInstances.Values).Where(l => ids.Count() == 0 || ids.Contains(l.m_location?.m_prefab.name ?? "")).ToList();
-    PlayerBaseFilterer.Update(args.SafeZones);
+    var protectedZones = PlayerBaseFilterer.Find(args.SafeZones);
     var total = 0;
     var totalSkipped = 0;
     var counts = new Dictionary<string, int>();
@@ -26,7 +26,7 @@ public class CountLocations : EntityOperation
         counts[name] = 0;
         skippedCounts[name] = 0;
       }
-      if (PlayerBaseFilterer.IsExcluded(loc.m_position))
+      if (protectedZones.Contains(ZoneSystem.GetZone(loc.m_position)))
       {
         skippedCounts[name] += 1;
         totalSkipped += 1;

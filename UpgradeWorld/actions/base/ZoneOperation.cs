@@ -13,6 +13,7 @@ public abstract class ZoneOperation(Terminal context, FiltererParameters args) :
   protected FiltererParameters Args = args;
   protected List<IZoneFilterer> Filterers = [];
   protected string InitString = "";
+  protected override void OnStart() => ProtectedZones = PlayerBaseFilterer.Find(Args.SafeZones);
   protected override string OnInit()
   {
     List<string> messages = [];

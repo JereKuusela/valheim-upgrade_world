@@ -50,7 +50,6 @@ public class DistributeLocations : ExecutedOperation
     }
     Ids = locations.Select(loc => loc.m_prefab.name).ToHashSet();
     Total = Count();
-    if (Args.SafeZones > 0) PlayerBaseFilterer.Refresh(Args.SafeZones);
     List<string> messages = [];
     var allowedZones = FiltererFactory.Create(Args).Aggregate(Zones.GetZones(Args),
       (zones, filterer) => filterer.FilterZones(zones, ref messages)).ToHashSet();

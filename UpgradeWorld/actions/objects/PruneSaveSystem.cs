@@ -22,7 +22,7 @@ public class PruneSaveSystem : EntityOperation
         Print($"Removed object {zdo.m_prefab} at {zdo.m_position} from a non-generated zone.");
     }
     // Events can be in non-generated zones, so have to get rid of them too.
-    var events = PersistentEvents.Active().FindAll(e => !zs.m_generatedZones.Contains(ZoneSystem.GetZone(e.position)) && args.FilterPosition(e.position, false));
+    var events = PersistentEvents.Active().FindAll(e => !zs.m_generatedZones.Contains(ZoneSystem.GetZone(e.position)) && args.FilterPosition(e.position));
     foreach (var e in events)
     {
       AddPin(e.position);

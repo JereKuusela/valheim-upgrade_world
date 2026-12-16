@@ -14,8 +14,6 @@ public class ResetZones : ZoneOperation
     InitString = args.Print("Reset");
     Filterers = FiltererFactory.Create(args);
   }
-  protected override void OnStart() => ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
-
   protected override bool ExecuteZone(Vector2s zone)
   {
     if (ProtectedZones.Contains(zone)) return true;

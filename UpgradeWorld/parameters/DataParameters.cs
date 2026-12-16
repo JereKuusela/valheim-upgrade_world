@@ -40,8 +40,8 @@ public class DataParameters : IdParameters
       Unhandled.Remove(par);
     }
   }
-  public override IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos, bool checkExcludedZones) =>
-    FilterData(base.FilterZdos(zdos, checkExcludedZones), out _);
+  public override IEnumerable<ZDO> FilterZdos(IEnumerable<ZDO> zdos) =>
+    FilterData(base.FilterZdos(zdos), out _);
 
   internal IEnumerable<ZDO> FilterData(IEnumerable<ZDO> zdos, out bool includeMissing)
   {

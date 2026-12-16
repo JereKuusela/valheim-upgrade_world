@@ -75,7 +75,7 @@ public class RestoreLocations : ExecutedOperation
   {
     var zs = ZoneSystem.instance;
     var live = zs.m_locationInstances;
-    ProtectedZones = PlayerBaseFilterer.Snapshot(Args.SafeZones);
+    ProtectedZones = PlayerBaseFilterer.Find(Args.SafeZones);
     var zones = live.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key)
       .Concat(fresh.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key))
       .Distinct().ToArray();
@@ -94,9 +94,9 @@ public class RestoreLocations : ExecutedOperation
       var oldTarget = hasOld && Requested(oldInstance.m_location);
       var freshTarget = hasFresh && Requested(freshInstance.m_location);
       if (!oldTarget && !freshTarget) continue;
-      if (hasOld && !Args.FilterPosition(oldInstance.m_position, false)) continue;
+      if (hasOld && !Args.FilterPosition(oldInstance.m_position)) continue;
       if (freshTarget && (!zs.m_locations.Contains(freshInstance.m_location) ||
-        !Helper.IsLocationAvailable(freshInstance.m_location) || !Args.FilterPosition(freshInstance.m_position, false))) continue;
+        !Helper.IsLocationAvailable(freshInstance.m_location) || !Args.FilterPosition(freshInstance.m_position))) continue;
       var unchanged = oldTarget && freshTarget && oldInstance.m_location == freshInstance.m_location &&
         Utils.DistanceXZ(oldInstance.m_position, freshInstance.m_position) < 1f;
       if (unchanged && (oldInstance.m_placed || !generated)) continue;

@@ -45,6 +45,7 @@ public class UpgradeWorld : BaseUnityPlugin
   public void LateUpdate()
   {
     Executor.PrintHint();
+    PlayerBaseFilterer.Expire();
   }
 
 #pragma warning disable IDE0051 // Remove unused private members

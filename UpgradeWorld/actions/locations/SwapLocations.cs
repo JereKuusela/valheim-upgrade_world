@@ -26,7 +26,7 @@ public class SwapLocations : EntityOperation
       .Where(zdo => IsLiveLocationProxy(zdo) && prefabs.Contains(GetProxyLocationHash(zdo)))
       .ToLookup(ReservationZone);
     var filtered = args.FilterData(proxies.SelectMany(group => group), out var includeMissing).ToHashSet();
-    var selected = args.LimitResults(Targets().Where(target => args.FilterPosition(target.Position, false) && args.Roll()),
+    var selected = args.LimitResults(Targets().Where(target => args.FilterPosition(target.Position) && args.Roll()),
       target => target.Position).ToArray();
     var zdos = selected.SelectMany(target => target.Proxies).ToArray();
     var hash = location.Hash;

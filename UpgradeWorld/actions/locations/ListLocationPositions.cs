@@ -13,8 +13,8 @@ public class ListLocationPositions : EntityOperation
     var zs = ZoneSystem.instance;
     List<string> texts = [];
     var locs = args.FilterLocations(zs.m_locationInstances.Values).Where(l => ids.Count() == 0 || ids.Contains(l.m_location?.m_prefab.name ?? "")).ToList();
-    PlayerBaseFilterer.Update(args.SafeZones);
-    var skipped = locs.RemoveAll(loc => PlayerBaseFilterer.IsExcluded(loc.m_position));
+    var protectedZones = PlayerBaseFilterer.Find(args.SafeZones);
+    var skipped = locs.RemoveAll(loc => protectedZones.Contains(ZoneSystem.GetZone(loc.m_position)));
     if (locs.Count == 0)
     {
       Print("No locations found.");
