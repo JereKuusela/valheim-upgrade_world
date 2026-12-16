@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -86,7 +87,10 @@ public static class PersistentEvents
   }
 
   /// <summary>Removes events with their objects and their not yet placed location. Returns the amount of removed objects.</summary>
-  public static int Remove(IEnumerable<PersistentEventSystem.ActivePersistentEvent> events)
+  public static int Remove(IEnumerable<PersistentEventSystem.ActivePersistentEvent> events) => Remove(events, null, null);
+
+  internal static int Remove(IEnumerable<PersistentEventSystem.ActivePersistentEvent> events, HashSet<ZDOID>? pending,
+    Func<Vector2s, bool>? isProtected)
   {
     var system = PersistentEventSystem.instance;
     var zs = ZoneSystem.instance;
@@ -94,17 +98,20 @@ public static class PersistentEvents
     var changed = false;
     foreach (var e in events.ToList())
     {
+      var zone = ZoneSystem.GetZone(e.position);
+      if (isProtected?.Invoke(zone) == true) continue;
       foreach (var zdo in FindObjects(e))
       {
-        Helper.RemoveZDO(zdo);
+        if (pending?.Contains(zdo.m_uid) == true || isProtected?.Invoke(ZoneSystem.GetZone(zdo.GetPosition())) == true) continue;
+        Helper.RemoveZDO(zdo, removeLinkedLocationProxies: false, pending: pending, isProtected: isProtected);
         objects++;
       }
       var name = e.Source.locationToSpawn;
-      var zone = ZoneSystem.GetZone(e.position);
       // Placed locations are left for locations_remove.
       // Note: Vanilla Jotunn invasion doesn't add location so this isn't super important.
-      if (!string.IsNullOrWhiteSpace(name) && zs.m_locationInstances.TryGetValue(zone, out var location) && !location.m_placed && location.m_location.m_prefab.name == name)
-        zs.m_locationInstances.Remove(zone);
+      if (!string.IsNullOrWhiteSpace(name) && zs.m_locationInstances.TryGetValue(zone, out var location) &&
+        !location.m_placed && Helper.LocationName(location.m_location) == name)
+        Helper.UnregisterLocation(zone, out _);
       changed |= system.m_activePersistentEvents.list.Remove(e);
     }
     if (changed) system.UpdateClientEventsList();
