@@ -12,11 +12,9 @@ public class FixLocations : BaseOperation
   {
     // Iterate over all objects, find location proxies and check if the registered location is still valid.
     var zs = ZoneSystem.instance;
-    var zdos = ZDOMan.instance.m_objectsByID.Values;
-    foreach (var zdo in zdos)
+    foreach (var zdo in LocationProxies.All())
     {
-      if (!IsLiveLocationProxy(zdo)) continue;
-      var location = Helper.GetLocation(GetProxyLocationHash(zdo));
+      var location = LocationProxies.GetLocation(zdo);
       if (location == null) continue;
       var zone = ZoneSystem.GetZone(zdo.m_position);
       // If something already exists, no need to fix it.

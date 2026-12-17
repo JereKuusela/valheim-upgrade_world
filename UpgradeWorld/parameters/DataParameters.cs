@@ -60,7 +60,7 @@ public class DataParameters : IdParameters
     {
       var ids = LocationIds.Select(s => s.GetStableHashCode()).ToHashSet();
       zdos = zdos.Where(zdo => ids.Contains(zdo.m_prefab == Helper.LocationProxyHash
-        ? BaseOperation.GetProxyLocationHash(zdo) : zdo.GetInt(ZDOVars.s_location)));
+        ? LocationProxies.GetHash(zdo) : zdo.GetInt(ZDOVars.s_location)));
     }
     foreach (var filter in Filters)
     {

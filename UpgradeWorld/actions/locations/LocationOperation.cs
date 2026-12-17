@@ -34,8 +34,7 @@ public abstract class LocationOperation : ZoneOperation
   protected bool CheckLocation(Vector2s zone, ZoneSystem.ZoneLocation? location)
   {
     if (Helper.IsLocationAvailable(location)) return true;
-    var name = Helper.LocationName(location);
-    Print($"Location {(name.Length > 0 ? name : "???")} is missing at {zone}");
+    Print($"Location {Helper.LocationDisplayName(location)} is missing at {zone}");
     return false;
   }
 
@@ -52,12 +51,9 @@ public abstract class LocationOperation : ZoneOperation
     var root = zs.m_zones[zone].m_root;
     var zonePos = ZoneSystem.GetZonePos(zone);
     var heightmap = Zones.GetHeightmap(root);
-    ClearLocation(zone, location, clearRadius);
     location.m_placed = false;
-    if (!Helper.IsCurrentLocation(zone, location)) return false;
-    var resetRadius = Args.TerrainReset == 0f ? location.m_location.m_exteriorRadius : Args.TerrainReset;
-    ResetTerrain.Execute(location.m_position, resetRadius, ProtectedZones);
-    if (!Helper.IsCurrentLocation(zone, location) || !CheckLocation(zone, location.m_location)) return false;
+    var resetRadius = Args.TerrainRadius(location.m_location);
+    if (!ClearLocationArea(zone, location, clearRadius, resetRadius) || !CheckLocation(zone, location.m_location)) return false;
     List<UnityEngine.GameObject> spawnedObjects = [];
     // The old location's terrain may still be applied until the end of the frame.
     var previousArea = ResetTerrain.SpawnArea;
@@ -96,9 +92,10 @@ public abstract class LocationOperation : ZoneOperation
   {
     ["log"] = index => CommandWrapper.Flag("log", "Outputs to the log file instead of the console"),
     ["explored"] = index => index == 0 ? ["true", "false"] : null,
+    ["attempts"] = index => index == 0 ? CommandWrapper.Info("attempts=<color=yellow>multiplier</color> | Scales the placement attempt budget (default 1).") : null,
   };
 
-  /// <summary>Registers a command. Extras are optional named parameters: "log", "explored".</summary>
+  /// <summary>Registers a command with optional named parameters from Extras.</summary>
   public static void Register(string name, string[] names, params string[] extras)
   {
     var named = FiltererParameters.GetAutoComplete(names);

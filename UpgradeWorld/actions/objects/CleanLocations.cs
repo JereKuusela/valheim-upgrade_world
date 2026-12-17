@@ -25,8 +25,7 @@ public class CleanLocations : EntityOperation
       var instance = entry.Value;
       var missing = !Helper.IsLocationAvailable(instance.m_location);
       if ((!missing && !proxyZones.Contains(entry.Key)) || !args.FilterPosition(instance.m_position)) continue;
-      var matching = Helper.GetZDOs(entry.Key)?.Where(zdo => IsLiveLocationProxy(zdo) &&
-        MatchesLocationProxy(zdo, instance, fallbackToNative: true)).ToArray() ?? [];
+      var matching = LocationProxies.In(entry.Key).Where(zdo => LocationProxies.Matches(zdo, instance, fallbackToNative: true)).ToArray();
       if (missing || matching.Length > 0) reservations.Add((entry.Key, instance.m_position, matching));
     }
 
@@ -53,7 +52,7 @@ public class CleanLocations : EntityOperation
       Print($"Removed {removed} missing location object{S(removed)}.");
     return objects;
 
-    bool IsMissingProxy(ZDO zdo) => zdo.m_prefab == LocationProxyHash &&
-      !Helper.IsLocationAvailable(zs.GetLocation(GetProxyLocationHash(zdo, fallbackToNative: true)));
+    bool IsMissingProxy(ZDO zdo) => zdo.m_prefab == Helper.LocationProxyHash &&
+      !Helper.IsLocationAvailable(zs.GetLocation(LocationProxies.GetHash(zdo, fallbackToNative: true)));
   }
 }

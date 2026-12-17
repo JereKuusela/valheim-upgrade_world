@@ -6,9 +6,6 @@ namespace UpgradeWorld;
 ///<summary>Base class for all operations. Only provides basic utilities.</summary>
 public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = null)
 {
-  protected static readonly int LocationReferenceHash = "locationreference".GetStableHashCode();
-  protected int LocationProxyHash = Helper.LocationProxyHash;
-  protected int LocationHash = "location".GetStableHashCode();
   protected Terminal Context = context ?? Console.instance;
   public ZRpc? User = ServerExecution.User;
   protected readonly List<Vector3> Pins = [];
@@ -17,48 +14,27 @@ public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = nul
   // Zones around player bases, set by operations that respect safe zones.
   protected HashSet<Vector2s> ProtectedZones = [];
 
-  protected bool IsLiveLocationProxy(ZDO zdo) => zdo.m_prefab == LocationProxyHash && !Helper.IsDestroyed(zdo.m_uid);
-
-  protected static (int Native, int Reference) GetProxyLocationIds(ZDO proxy)
-  {
-    var hash = proxy.GetInt(ZDOVars.s_location);
-    var reference = proxy.GetInt(LocationReferenceHash);
-    return (hash, reference == 0 ? hash : reference);
-  }
-
-  protected internal static int GetProxyLocationHash(ZDO proxy, bool fallbackToNative = false)
-  {
-    var (hash, reference) = GetProxyLocationIds(proxy);
-    if (hash == 0 || hash == reference) return reference;
-    var zs = ZoneSystem.instance;
-    var clone = zs.GetLocation(reference);
-    if (clone == null)
-    {
-      var pos = proxy.GetPosition();
-      if (zs.m_locationInstances.TryGetValue(ZoneSystem.GetZone(pos), out var saved) &&
-          Helper.LocationName(saved.m_location) is { Length: > 0 } name && name.GetStableHashCode() == reference &&
-          SamePositionXZ(pos, saved.m_position))
-        clone = saved.m_location;
-    }
-    if (clone == null) return fallbackToNative ? hash : reference;
-    var prefab = zs.GetLocation(hash);
-    return prefab == null || clone.m_prefab.m_assetID.Equals(prefab.m_prefab.m_assetID) ? reference : hash;
-  }
-
-  private static bool SamePositionXZ(Vector3 a, Vector3 b) => a.x == b.x && a.z == b.z;
-
-  protected bool MatchesLocationProxy(ZDO proxy, ZoneSystem.LocationInstance instance, bool fallbackToNative = false) =>
-    SamePositionXZ(proxy.GetPosition(), instance.m_position) && Helper.LocationName(instance.m_location) is { Length: > 0 } name &&
-    GetProxyLocationHash(proxy, fallbackToNative) == name.GetStableHashCode();
-
   protected void ClearLocation(Vector2s zone, ZoneSystem.LocationInstance location, float radius) =>
     Helper.ClearZDOsWithinDistance(zone, location.m_position, radius, location.m_location.m_interiorRadius > 0f,
-      proxy => MatchesLocationProxy(proxy, location), ProtectedZones);
+      proxy => LocationProxies.Matches(proxy, location), ProtectedZones);
+
+  /// <summary>Clears the objects and terrain of a location. Returns false if the location was replaced meanwhile.</summary>
+  protected bool ClearLocationArea(Vector2s zone, ZoneSystem.LocationInstance location, float objectRadius, float terrainRadius)
+  {
+    ClearLocation(zone, location, objectRadius);
+    if (!Helper.IsCurrentLocation(zone, location)) return false;
+    ResetTerrain.Execute(location.m_position, terrainRadius, ProtectedZones);
+    return Helper.IsCurrentLocation(zone, location);
+  }
 
   public void Print(string value, bool addDot = true)
   {
     if (addDot && !value.EndsWith(".")) value += ".";
     Helper.Print(Context, User, value);
+  }
+  protected void PrintLocation(string verb, ZoneSystem.ZoneLocation? location, Vector2s zone)
+  {
+    if (Settings.Verbose) Print($"Location {Helper.LocationDisplayName(location)} {verb} at {zone}.");
   }
   protected void Log(IEnumerable<string> values)
   {

@@ -14,6 +14,7 @@ public static class Helper
   internal static bool IsLocationAvailable(ZoneSystem.ZoneLocation? loc) => loc != null && ServerIds.IsValid(loc) &&
     (loc.m_prefab.m_assetID.IsValid ? loc.m_prefab.IsValid : ZoneSystem.instance.GetLocation(loc.Hash) != null);
   internal static string LocationName(ZoneSystem.ZoneLocation? location) => location?.m_prefab.name ?? "";
+  internal static string LocationDisplayName(ZoneSystem.ZoneLocation? location) => LocationName(location) is { Length: > 0 } name ? name : "???";
   public static IEnumerable<ZoneSystem.ZoneLocation> GetLocations() => ZoneSystem.instance.m_locations.Where(ServerIds.IsValid);
   public static bool LocationExists(string name) => GetLocation(name) != null;
   public static ZoneSystem.ZoneLocation? GetLocation(string name) => GetLocation(name.GetStableHashCode());

@@ -3,6 +3,9 @@
   - Fixes terrain operations not handling new snow timestamp. Thanks JPValheim!
   - Fixes handling of EWD location clones and blueprint locations. Thanks JPValheim!
   - Fixes `locations_add` spawning already existing unplaced locations that it didn't spawn itself. Thanks JPValheim!
+  - Fixes locations_remove force using stale safe zones. Thanks Zeall!
+  - Fixes missing argument check of location_register and time commands. Thanks Zeall!
+  - Fixes upgrade onions not running. Thanks Zeall!
 
 - v1.90
   - Fixes location IDs working without Expand World Data mod (which removes invalid locations).

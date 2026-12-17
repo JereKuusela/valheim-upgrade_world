@@ -79,14 +79,9 @@ public class RestoreLocations : ExecutedOperation
     var zs = ZoneSystem.instance;
     var live = zs.m_locationInstances;
     ProtectedZones = PlayerBaseFilterer.Find(Args.SafeZones);
-    var zones = live.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key)
+    var zones = Args.FilterAltBiomes([.. live.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key)
       .Concat(fresh.Where(kvp => Requested(kvp.Value.m_location)).Select(kvp => kvp.Key))
-      .Distinct().ToArray();
-    if (Args.AltBiomes.Count > 0)
-    {
-      List<string> messages = [];
-      zones = new AltBiomeFilterer(Args.AltBiomes).FilterZones(zones, ref messages);
-    }
+      .Distinct()]);
     foreach (var zone in zones)
     {
       var generated = zs.m_generatedZones.Contains(zone);
@@ -125,16 +120,14 @@ public class RestoreLocations : ExecutedOperation
         if (!hasOld) Added++;
         else if (oldTarget) Moved++;
         else Replaced++;
-        if (Settings.Verbose)
-          Print($"Location {freshInstance.m_location.m_prefab.name} restored at {zone}.");
+        PrintLocation("restored", freshInstance.m_location, zone);
       }
       else
       {
         Helper.UnregisterLocation(zone, out _);
         AddPin(oldInstance.m_position);
         Removed++;
-        if (Settings.Verbose)
-          Print($"Location {Helper.LocationName(oldInstance.m_location)} removed at {zone}.");
+        PrintLocation("removed", oldInstance.m_location, zone);
       }
     }
   }
@@ -142,10 +135,7 @@ public class RestoreLocations : ExecutedOperation
   private bool RemoveObjects(Vector2s zone, ZoneSystem.LocationInstance instance)
   {
     var location = instance.m_location;
-    ClearLocation(zone, instance, Args.ObjectReset ?? location.m_exteriorRadius);
-    if (!Helper.IsCurrentLocation(zone, instance)) return false;
-    ResetTerrain.Execute(instance.m_position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, ProtectedZones);
-    return Helper.IsCurrentLocation(zone, instance);
+    return ClearLocationArea(zone, instance, Args.ObjectRadius(location), Args.TerrainRadius(location));
   }
 
   protected override void OnEnd()

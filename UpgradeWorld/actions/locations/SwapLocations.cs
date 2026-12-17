@@ -21,22 +21,15 @@ public class SwapLocations : EntityOperation
       return;
     }
     var prefabs = ids.Skip(1).Select(id => id.GetStableHashCode()).ToHashSet();
-    var zs = ZoneSystem.instance;
-    var proxies = ZDOMan.instance.m_objectsByID.Values
-      .Where(zdo => IsLiveLocationProxy(zdo) && prefabs.Contains(GetProxyLocationHash(zdo)))
-      .ToLookup(ReservationZone);
-    var filtered = args.FilterData(proxies.SelectMany(group => group), out var includeMissing).ToHashSet();
+    var proxies = LocationProxies.All().Where(zdo => prefabs.Contains(LocationProxies.GetHash(zdo))).ToArray();
+    var sites = LocationProxies.Sites(proxies, true);
+    var filtered = args.FilterData(proxies, out var includeMissing).ToHashSet();
     var selected = args.LimitResults(Targets().Where(target => args.FilterPosition(target.Position) && args.Roll()),
       target => target.Position).ToArray();
     var zdos = selected.SelectMany(target => target.Proxies).ToArray();
-    var hash = location.Hash;
-    var nativeHash = location.m_prefab.IsValid
-      ? location.m_prefab.name.Split(':')[0].GetStableHashCode() : 0;
     foreach (var zdo in zdos)
     {
-      zdo.Set(LocationHash, nativeHash);
-      zdo.Set(LocationReferenceHash, nativeHash == hash ? 0 : hash);
-      zdo.DataRevision += 100;
+      LocationProxies.Set(zdo, location);
       AddPin(zdo.GetPosition());
     }
     var swappedEntries = 0;
@@ -50,23 +43,17 @@ public class SwapLocations : EntityOperation
     Print($"Swapped {zdos.Length} location objects and {swappedEntries} location entries.", false);
     PrintPins();
 
-    Vector2s? ReservationZone(ZDO proxy)
-    {
-      var zone = ZoneSystem.GetZone(proxy.GetPosition());
-      return zs.m_locationInstances.TryGetValue(zone, out var instance) && MatchesLocationProxy(proxy, instance) ? zone : null;
-    }
-
     IEnumerable<(Vector3 Position, Vector2s? Zone, bool Placed, IEnumerable<ZDO> Proxies)> Targets()
     {
-      foreach (var proxy in proxies[null])
-        if (filtered.Contains(proxy)) yield return (proxy.GetPosition(), null, false, [proxy]);
-      foreach (var entry in zs.m_locationInstances)
+      foreach (var site in sites)
+        foreach (var proxy in site.Unmatched)
+          if (filtered.Contains(proxy)) yield return (proxy.GetPosition(), null, false, [proxy]);
+      foreach (var site in sites)
       {
-        var instance = entry.Value;
+        if (site.Instance is not { } instance) continue;
         if (Helper.LocationName(instance.m_location) is not { Length: > 0 } name || !prefabs.Contains(name.GetStableHashCode())) continue;
-        var matching = proxies[entry.Key];
-        if (matching.Any() ? matching.All(filtered.Contains) : includeMissing)
-          yield return (instance.m_position, entry.Key, instance.m_placed, matching);
+        if (site.Matching.Length > 0 ? site.Matching.All(filtered.Contains) : includeMissing)
+          yield return (instance.m_position, site.Zone, instance.m_placed, site.Matching);
       }
     }
   }
@@ -93,13 +80,13 @@ public class SwapLocations : EntityOperation
       __state = null;
       if (__instance.m_prefab != Helper.LocationProxyHash || !ZNet.instance || ZNet.instance.IsServer()) return;
       var scene = ZNetScene.instance;
-      if (scene && scene.m_instances.ContainsKey(__instance)) __state = GetProxyLocationIds(__instance);
+      if (scene && scene.m_instances.ContainsKey(__instance)) __state = LocationProxies.GetIds(__instance);
     }
 
     private static void Postfix(ZDO __instance, (int Native, int Reference)? __state)
     {
       if (!__state.HasValue || __instance.m_prefab != Helper.LocationProxyHash ||
-        __state.Value == GetProxyLocationIds(__instance)) return;
+        __state.Value == LocationProxies.GetIds(__instance)) return;
       try { Refresh(__instance); }
       catch (Exception e) { UpgradeWorld.Log.LogWarning(e); }
     }

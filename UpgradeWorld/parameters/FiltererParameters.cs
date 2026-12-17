@@ -186,6 +186,28 @@ public class FiltererParameters
   }
   public virtual IEnumerable<ZoneSystem.LocationInstance> FilterLocations(IEnumerable<ZoneSystem.LocationInstance> locations) => locations.Where(location => FilterPosition(location.m_position));
 
+  internal float ObjectRadius(ZoneSystem.ZoneLocation location) => ObjectReset ?? location.m_exteriorRadius;
+  internal float TerrainRadius(ZoneSystem.ZoneLocation location) => TerrainReset == 0f ? location.m_exteriorRadius : TerrainReset;
+
+  internal Vector2s[] FilterAltBiomes(Vector2s[] zones)
+  {
+    if (AltBiomes.Count == 0) return zones;
+    List<string> messages = [];
+    return new AltBiomeFilterer(AltBiomes).FilterZones(zones, ref messages);
+  }
+
+  /// <summary>Selects locations by id (all if empty), separating the ones protected by player bases.</summary>
+  internal (List<ZoneSystem.LocationInstance> Included, List<ZoneSystem.LocationInstance> Skipped) SelectLocations(IEnumerable<string> ids)
+  {
+    var filter = ids.ToHashSet();
+    var locations = FilterLocations(ZoneSystem.instance.m_locationInstances.Values)
+      .Where(location => Helper.LocationName(location.m_location) is { Length: > 0 } name && (filter.Count == 0 || filter.Contains(name))).ToList();
+    var protectedZones = PlayerBaseFilterer.Find(SafeZones);
+    var skipped = locations.Where(location => protectedZones.Contains(ZoneSystem.GetZone(location.m_position))).ToList();
+    locations.RemoveAll(skipped.Contains);
+    return (locations, skipped);
+  }
+
   public static string ZonesText(bool? explored) => explored switch
   {
     true => "explored zones",

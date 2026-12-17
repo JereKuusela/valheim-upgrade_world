@@ -16,30 +16,19 @@ public class RemoveLocations : ExecutedOperation
   }
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
-    var zs = ZoneSystem.instance;
     ProtectedZones = PlayerBaseFilterer.Find(Args.SafeZones);
-    var proxies = ZDOMan.instance.m_objectsByID.Values.Where(IsLiveLocationProxy)
-      .ToLookup(zdo => ZoneSystem.GetZone(zdo.GetPosition()));
-    var zones = zs.m_locationInstances.Keys.Union(proxies.Select(group => group.Key))
-      .Where(zone => Zones.MatchesExplored(zone, Args.Explored)).ToArray();
-    if (Args.AltBiomes.Count > 0)
-    {
-      List<string> messages = [];
-      zones = new AltBiomeFilterer(Args.AltBiomes).FilterZones(zones, ref messages);
-    }
+    var sites = LocationProxies.Sites(LocationProxies.All(), true).ToDictionary(site => site.Zone);
+    var zones = Args.FilterAltBiomes([.. sites.Keys.Where(zone => Zones.MatchesExplored(zone, Args.Explored))]);
     var removed = 0;
     foreach (var zone in zones)
     {
-      zs.m_locationInstances.TryGetValue(zone, out var instance);
-      var location = instance.m_location;
-      var matching = location != null && proxies.Contains(zone) ? proxies[zone].ToLookup(zdo => MatchesLocationProxy(zdo, instance)) : null;
-      foreach (var proxy in matching?[false] ?? proxies[zone])
+      var site = sites[zone];
+      foreach (var proxy in site.Unmatched)
       {
-        var definition = zs.GetLocation(GetProxyLocationHash(proxy));
-        if (Remove(zone, proxy.GetPosition(), definition, [proxy])) removed++;
+        if (Remove(zone, proxy.GetPosition(), LocationProxies.GetLocation(proxy), [proxy])) removed++;
       }
-      if (location == null || !Helper.IsCurrentLocation(zone, instance) ||
-        !Remove(zone, instance.m_position, location, matching?[true] ?? [])) continue;
+      if (site.Instance is not { } instance || instance.m_location is not { } location ||
+        !Helper.IsCurrentLocation(zone, instance) || !Remove(zone, instance.m_position, location, site.Matching)) continue;
       if (Helper.IsCurrentLocation(zone, instance)) Helper.UnregisterLocation(zone, out _);
       removed++;
     }
@@ -54,15 +43,14 @@ public class RemoveLocations : ExecutedOperation
     if (!Args.FilterPosition(position) || ProtectedZones.Contains(zone) || !Args.Roll()) return false;
     if (location != null)
     {
-      Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectReset ?? location.m_exteriorRadius, location.m_interiorRadius > 0f,
+      Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectRadius(location), location.m_interiorRadius > 0f,
         removeProxy: null, protectedZones: ProtectedZones);
       if (Args.TerrainReset != 0f || !proxies.Any())
-        ResetTerrain.Execute(position, Args.TerrainReset == 0f ? location.m_exteriorRadius : Args.TerrainReset, ProtectedZones);
+        ResetTerrain.Execute(position, Args.TerrainRadius(location), ProtectedZones);
       AddPin(position);
     }
     Helper.RemoveZDOs(proxies, ProtectedZones);
-    if (Settings.Verbose)
-      Print($"Location {(name.Length > 0 ? name : "???")} removed at {zone}.");
+    PrintLocation("removed", location, zone);
     return true;
   }
 

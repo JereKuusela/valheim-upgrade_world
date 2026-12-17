@@ -10,11 +10,9 @@ public class ListLocationPositions : EntityOperation
   }
   private void ListPositions(HashSet<string> ids, bool log, FiltererParameters args)
   {
-    var zs = ZoneSystem.instance;
     List<string> texts = [];
-    var locs = args.FilterLocations(zs.m_locationInstances.Values).Where(l => ids.Count() == 0 || ids.Contains(l.m_location?.m_prefab.name ?? "")).ToList();
-    var protectedZones = PlayerBaseFilterer.Find(args.SafeZones);
-    var skipped = locs.RemoveAll(loc => protectedZones.Contains(ZoneSystem.GetZone(loc.m_position)));
+    var (locs, skippedLocs) = args.SelectLocations(ids);
+    var skipped = skippedLocs.Count;
     if (locs.Count == 0)
     {
       Print("No locations found.");
@@ -24,8 +22,7 @@ public class ListLocationPositions : EntityOperation
     }
     foreach (var loc in locs)
     {
-      var location = loc.m_location;
-      var name = location.m_prefab.name;
+      var name = Helper.LocationName(loc.m_location);
       texts.Add($"{name}: {Helper.PrintVectorXZY(loc.m_position)} {WorldGenerator.instance.GetBiome(loc.m_position)}");
       AddPin(loc.m_position);
     }

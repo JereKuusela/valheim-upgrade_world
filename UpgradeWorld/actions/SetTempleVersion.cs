@@ -17,7 +17,6 @@ public class TempleVersion(Terminal context, string version) : ExecutedOperation
   private static readonly int HashModer = "BossStone_DragonQueen".GetStableHashCode();
   private static readonly int HashYagluth = "BossStone_Yagluth".GetStableHashCode();
   private static readonly int HashQueen = "BossStone_TheQueen".GetStableHashCode();
-  private static readonly int HashProxy = "LocationProxy".GetStableHashCode();
   // Only these two actually move.
   private static readonly HashSet<int> BossStones = [HashEikthyr, HashQueen];
 
@@ -58,7 +57,7 @@ public class TempleVersion(Terminal context, string version) : ExecutedOperation
   protected override IEnumerator OnExecute(Stopwatch sw)
   {
     // Find StartTemple location.
-    var locs = ZDOMan.instance.m_objectsByID.Where(kvp => kvp.Value.m_prefab == HashProxy && kvp.Value.GetInt(ZDOVars.s_location) == HashTemple).ToArray();
+    var locs = LocationProxies.All().Where(zdo => LocationProxies.GetHash(zdo) == HashTemple).ToArray();
     if (locs.Length == 0)
     {
       Print("Error: StartTemple location not found.");
@@ -66,12 +65,12 @@ public class TempleVersion(Terminal context, string version) : ExecutedOperation
     }
     foreach (var loc in locs)
     {
-      var zone = ZoneSystem.GetZone(loc.Value.m_position);
+      var zone = ZoneSystem.GetZone(loc.m_position);
       var zdos = Helper.GetZDOs(zone);
       if (zdos == null) continue;
       zdos = [.. zdos.Where(zdo => BossStones.Contains(zdo.m_prefab))];
-      var pos = loc.Value.m_position;
-      var rot = loc.Value.GetRotation();
+      var pos = loc.m_position;
+      var rot = loc.GetRotation();
       foreach (var zdo in zdos)
       {
         var name = ZNetScene.instance.GetPrefab(zdo.m_prefab).name;

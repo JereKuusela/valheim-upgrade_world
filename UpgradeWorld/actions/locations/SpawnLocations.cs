@@ -38,8 +38,7 @@ public class SpawnLocations : LocationOperation
     if (Args.ObjectReset.HasValue) clearRadius = Args.ObjectReset.Value;
     if (!SpawnLocation(zone, location, clearRadius)) return false;
     AddPin(location.m_position);
-    if (Settings.Verbose)
-      Print("Location " + location.m_location.m_prefab.name + " spawned at " + zone.ToString());
+    PrintLocation("spawned", location.m_location, zone);
     return true;
   }
 }

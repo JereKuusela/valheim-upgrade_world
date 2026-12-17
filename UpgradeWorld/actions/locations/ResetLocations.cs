@@ -42,10 +42,9 @@ public class RegenerateLocations : LocationOperation
     if (!CheckLocation(zone, location.m_location)) return false;
 
     Helper.SetLocation(zone, location.m_location, location.m_position, false);
-    if (!SpawnLocation(zone, location, Args.ObjectReset ?? location.m_location.m_exteriorRadius)) return false;
+    if (!SpawnLocation(zone, location, Args.ObjectRadius(location.m_location))) return false;
     AddPin(location.m_position);
-    if (Settings.Verbose)
-      Print("Location " + location.m_location.m_prefab.name + " reseted at " + zone.ToString());
+    PrintLocation("reseted", location.m_location, zone);
     return true;
   }
 }

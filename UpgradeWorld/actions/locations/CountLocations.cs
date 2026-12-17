@@ -11,32 +11,15 @@ public class CountLocations : EntityOperation
   }
   private void CountPositions(HashSet<string> ids, bool log, FiltererParameters args)
   {
-    var zs = ZoneSystem.instance;
-    var locs = args.FilterLocations(zs.m_locationInstances.Values).Where(l => ids.Count() == 0 || ids.Contains(l.m_location?.m_prefab.name ?? "")).ToList();
-    var protectedZones = PlayerBaseFilterer.Find(args.SafeZones);
-    var total = 0;
-    var totalSkipped = 0;
-    var counts = new Dictionary<string, int>();
-    var skippedCounts = new Dictionary<string, int>();
-    foreach (var loc in locs)
-    {
-      var name = loc.m_location.m_prefab.name;
-      if (!counts.ContainsKey(name))
-      {
-        counts[name] = 0;
-        skippedCounts[name] = 0;
-      }
-      if (protectedZones.Contains(ZoneSystem.GetZone(loc.m_position)))
-      {
-        skippedCounts[name] += 1;
-        totalSkipped += 1;
-        continue;
-      }
-      counts[name] += 1;
-      total += 1;
-      AddPin(loc.m_position);
-    }
-    var linq = counts.OrderBy(kvp => kvp.Key).Select(kvp => $"{kvp.Key}: {kvp.Value}{SkippedText(skippedCounts[kvp.Key])}");
+    var (locs, skippedLocs) = args.SelectLocations(ids);
+    var total = locs.Count;
+    var totalSkipped = skippedLocs.Count;
+    var counts = locs.GroupBy(loc => Helper.LocationName(loc.m_location)).ToDictionary(group => group.Key, group => group.Count());
+    var skippedCounts = skippedLocs.GroupBy(loc => Helper.LocationName(loc.m_location)).ToDictionary(group => group.Key, group => group.Count());
+    foreach (var loc in locs) AddPin(loc.m_position);
+    foreach (var name in skippedCounts.Keys)
+      if (!counts.ContainsKey(name)) counts[name] = 0;
+    var linq = counts.OrderBy(kvp => kvp.Key).Select(kvp => $"{kvp.Key}: {kvp.Value}{SkippedText(skippedCounts.TryGetValue(kvp.Key, out var count) ? count : 0)}");
     var explored = args.Explored.HasValue ? " in " + FiltererParameters.ZonesText(args.Explored) : "";
     var skipped = SkippedText(totalSkipped);
     string[] texts = [$"Total: {total}{explored}{skipped}", .. linq];

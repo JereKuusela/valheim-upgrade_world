@@ -29,8 +29,8 @@ public class CleanDuplicates : EntityOperation
         {
           var other = sectorObjects[j];
           if (zdo.m_prefab == other.m_prefab && zdo.m_position == other.m_position && zdo.m_rotation == other.m_rotation &&
-              (zdo.m_prefab != LocationProxyHash ||
-                (GetProxyLocationIds(zdo) == GetProxyLocationIds(other) && zdo.GetInt(ZDOVars.s_seed) == other.GetInt(ZDOVars.s_seed))))
+              (zdo.m_prefab != Helper.LocationProxyHash ||
+                (LocationProxies.GetIds(zdo) == LocationProxies.GetIds(other) && zdo.GetInt(ZDOVars.s_seed) == other.GetInt(ZDOVars.s_seed))))
             toRemove.Add(other);
         }
       }

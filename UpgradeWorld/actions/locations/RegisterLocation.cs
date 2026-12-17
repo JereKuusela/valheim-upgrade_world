@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace UpgradeWorld;
@@ -15,17 +16,11 @@ public class RegisterLocation : BaseOperation
     var location = Helper.GetLocation(hash) ?? throw new InvalidOperationException($"Location {id} not found.");
     var zs = ZoneSystem.instance;
     var zone = ZoneSystem.GetZone(position);
-    var zdos = Helper.GetZDOs(zone);
-    if (zdos != null)
+    var existing = LocationProxies.In(zone).FirstOrDefault(zdo => LocationProxies.GetHash(zdo) == hash);
+    if (existing != null)
     {
-      foreach (var zdo in zdos)
-      {
-        if (!IsLiveLocationProxy(zdo)) continue;
-        if (GetProxyLocationHash(zdo) != hash) continue;
-        position = zdo.GetPosition();
-        Print($"Using position {Helper.PrintVectorXZY(position)} of already existing location.");
-        break;
-      }
+      position = existing.GetPosition();
+      Print($"Using position {Helper.PrintVectorXZY(position)} of already existing location.");
     }
     Helper.SetLocation(zone, location, position, zs.IsZoneGenerated(zone));
     AddPin(position);
