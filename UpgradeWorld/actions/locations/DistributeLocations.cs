@@ -19,8 +19,6 @@ public class DistributeLocations : ExecutedOperation
   public static HashSet<Vector2s> AllowedZones = [];
   private readonly FiltererParameters Args;
   internal readonly Dictionary<Vector2s, ZoneSystem.LocationInstance> LocationsToSpawn = [];
-  [ThreadStatic] private static DistributeLocations? Allocating;
-  private readonly Dictionary<Vector2s, ZoneSystem.LocationInstance> Allocations = [];
   public DistributeLocations(Terminal context, HashSet<string> ids, FiltererParameters args, bool? explored = null) : base(context, args.Pin)
   {
     RequestedIds = ids;
@@ -56,15 +54,15 @@ public class DistributeLocations : ExecutedOperation
       (zones, filterer) => filterer.FilterZones(zones, ref messages)).ToHashSet();
     if (allowedZones.Count == 0) yield break;
     ClearNotSpawned(allowedZones);
-    foreach (var entry in UnplacedLocations(allowedZones))
-      Allocations[entry.Key] = entry.Value;
+    var occupied = zs.m_locationInstances.Keys.ToHashSet();
+    occupied.ExceptWith(UnplacedLocations(allowedZones).Select(entry => entry.Key));
 
     var lpaAvailable = LPA.IsAvailable();
     var useLpa = lpaAvailable && AttemptMultiplier == 1;
     if (useLpa)
     {
       Print("LPA detected. Handing off spatial allocation.");
-      yield return CapturePlacements(LPA.RunCustomPlacement(locations.ToDictionary(loc => loc, loc => loc.m_quantity), allowedZones));
+      yield return LPA.RunCustomPlacement(locations.ToDictionary(loc => loc, loc => loc.m_quantity), allowedZones);
     }
     else
     {
@@ -72,13 +70,13 @@ public class DistributeLocations : ExecutedOperation
       foreach (var location in locations)
       {
         Print($"Generating locations {location.m_prefab.name}. This may take a while...");
-        yield return CapturePlacements(GenerateLocationsTimeSliced(this, location, sw, allowedZones, AttemptMultiplier));
+        yield return GenerateLocationsTimeSliced(this, location, sw, allowedZones, AttemptMultiplier);
       }
     }
 
-    foreach (var entry in UnplacedLocations(allowedZones).ToArray())
+    foreach (var entry in UnplacedLocations(allowedZones).Where(entry => !occupied.Contains(entry.Key)).ToArray())
     {
-      if (!Allocations.TryGetValue(entry.Key, out var allocation) || !Helper.IsCurrentLocation(entry.Key, allocation)) continue;
+      var allocation = entry.Value;
       if (Chance < 1f && FiltererParameters.random.NextDouble() >= Chance)
       {
         Helper.UnregisterLocation(entry.Key, out _);
@@ -136,50 +134,6 @@ public class DistributeLocations : ExecutedOperation
   protected override string OnInit()
   {
     return $"Generate locations{LocationOperation.IdString(RequestedIds)}{(Args.Explored.HasValue ? " in " + FiltererParameters.ZonesText(Args.Explored) : "")}.";
-  }
-
-  private IEnumerator CapturePlacements(IEnumerator operation)
-  {
-    using var cleanup = operation as IDisposable;
-    while (true)
-    {
-      object? current;
-      var previous = Allocating;
-      Allocating = this;
-      try
-      {
-        if (!operation.MoveNext()) yield break;
-        current = operation.Current;
-      }
-      finally
-      {
-        Allocating = previous;
-      }
-      yield return current is IEnumerator nested ? CapturePlacements(nested) : current;
-    }
-  }
-
-  [HarmonyPatch(typeof(ZoneSystem), nameof(ZoneSystem.RegisterLocation))]
-  private static class TrackRegistration
-  {
-    private static void Prefix(ZoneSystem __instance, Vector3 __1, out DistributeLocations? __state)
-    {
-      __state = Allocating ?? Executor.GetOperations().FirstOrDefault() as DistributeLocations;
-      if (__state != null && __instance.m_locationInstances.ContainsKey(ZoneSystem.GetZone(__1)))
-        __state = null;
-    }
-
-    private static void Postfix(ZoneSystem __instance, ZoneSystem.ZoneLocation __0, Vector3 __1, DistributeLocations? __state)
-    {
-      if (__state == null) return;
-      var zone = ZoneSystem.GetZone(__1);
-      if (!__instance.m_locationInstances.TryGetValue(zone, out var instance) ||
-        instance.m_location != __0 || !instance.m_position.Equals(__1)) return;
-      if (__state == Allocating && !instance.m_placed)
-        __state.Allocations[zone] = instance;
-      else
-        __state.Allocations.Remove(zone);
-    }
   }
 
   internal static IEnumerator GenerateLocationsTimeSliced(BaseOperation op, ZoneSystem.ZoneLocation location,
