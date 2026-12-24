@@ -28,6 +28,7 @@ public class ResetChests(string[] chestIds, IEnumerable<string> allowedItems, bo
     ZDOData data = new(zdo);
     data.Ints.Remove(ZDOVars.s_addedDefaultItems);
     data.Strings.Remove(ZDOVars.s_items);
+    data.ByteArrays.Remove(ZDOVars.s_items);
     data.Clone();
     Helper.RemoveZDO(zdo);
 
