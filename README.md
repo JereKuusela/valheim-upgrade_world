@@ -134,6 +134,7 @@ Overview of available commands (remember that tab key can be used for autocomple
 - `locations_remove [id1,id2,...] [...args]`: Removes locations and prevents new ones from appearing.
   - `genloc` or `locations_add` commands can be used to add them back.
   - `chance` determines how many of the locations are removed.
+  - Terrain is reset around registered locations using their exterior radius. Use `terrain=meters` to override or `terrain=-1` to skip terrain reset.
 - `locations_reset [id1,id2,...] [...args]`: Resets locations by removing them and then placing them at the same position.
   - Dungeons which have a random rotation will also get a new layout.
   - `chance` determines how many of the locations are reseted.
