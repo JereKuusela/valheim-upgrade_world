@@ -83,7 +83,11 @@ public static class Helper
     zdo.SetOwnerInternal(ZDOMan.GetSessionID());
     ZDOMan.instance.m_deadZDOs[zdo.m_uid] = ZNet.instance.GetTime().Ticks;
     if (ZNetScene.instance.m_instances.TryGetValue(zdo, out var view))
+    {
+      if (zdo.GetPrefab() == Settings.TerrainCompilerHash)
+        TerrainComp.s_instances.Remove(view.GetComponent<TerrainComp>());
       ZNetScene.instance.Destroy(view.gameObject);
+    }
     else
       ZDOMan.instance.DestroyZDO(zdo);
     return true;
