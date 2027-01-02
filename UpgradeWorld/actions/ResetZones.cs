@@ -30,6 +30,7 @@ public class ResetZones : ZoneOperation
     zs.m_generatedZones.Remove(zone);
     if (zs.m_zones.TryGetValue(zone, out var z))
     {
+      Heightmap.s_heightmaps.Remove(z.m_root.GetComponentInChildren<Heightmap>());
       UnityEngine.Object.Destroy(z.m_root);
       zs.m_zones.Remove(zone);
     }
