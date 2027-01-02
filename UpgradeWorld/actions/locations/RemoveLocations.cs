@@ -25,7 +25,7 @@ public class RemoveLocations : ExecutedOperation
       var site = sites[zone];
       foreach (var proxy in site.Unmatched)
       {
-        if (Remove(zone, proxy.GetPosition(), LocationProxies.GetLocation(proxy), [proxy])) removed++;
+        if (Remove(zone, proxy.GetPosition(), LocationProxies.GetLocation(proxy), [proxy], resetTerrain: Args.TerrainReset != 0f)) removed++;
       }
       if (site.Instance is not { } instance || instance.m_location is not { } location ||
         !Helper.IsCurrentLocation(zone, instance) || !Remove(zone, instance.m_position, location, site.Matching)) continue;
@@ -36,7 +36,7 @@ public class RemoveLocations : ExecutedOperation
     yield break;
   }
 
-  private bool Remove(Vector2s zone, Vector3 position, ZoneSystem.ZoneLocation? location, IEnumerable<ZDO> proxies)
+  private bool Remove(Vector2s zone, Vector3 position, ZoneSystem.ZoneLocation? location, IEnumerable<ZDO> proxies, bool resetTerrain = true)
   {
     var name = Helper.LocationName(location);
     if (Ids.Count > 0 && !Ids.Contains(name)) return false;
@@ -45,7 +45,7 @@ public class RemoveLocations : ExecutedOperation
     {
       Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectRadius(location), location.m_interiorRadius > 0f,
         removeProxy: null, protectedZones: ProtectedZones);
-      if (Args.TerrainReset != 0f || !proxies.Any())
+      if (resetTerrain)
         ResetTerrain.Execute(position, Args.TerrainRadius(location), ProtectedZones);
       AddPin(position);
     }
