@@ -62,7 +62,7 @@ public abstract class VegetationOperation : ZoneOperation
       counter += Spawned.Count;
       foreach (var obj in Spawned)
       {
-        ResetTerrain.Execute(obj.transform.position, Args.TerrainReset);
+        ResetTerrain.Execute(obj.transform.position, Args.TerrainReset, ProtectedZones);
         AddPin(obj.transform.position);
       }
     }
