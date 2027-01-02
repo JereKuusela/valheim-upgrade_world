@@ -43,8 +43,8 @@ public class Upgrade : BaseOperation
         Print("Error: This operation doesn't support custom biomes " + string.Join(", ", args.Biomes));
         return;
       }
-      args.Pos = new(0, 4000f);
-      args.MinDistance = 11600;
+      args.Pos = new(0, -WorldGenerator.ashlandsYOffset);
+      args.MinDistance = WorldGenerator.ashlandsMinDistance - 400;
       var ids = Helper.GetLocations().Where(loc => loc.m_biome == Heightmap.Biome.AshLands && loc.m_enable).Select(loc => loc.m_prefab.name).ToHashSet();
       Executor.AddOperation(new RemoveLocations(Context, [], args), false);
       Executor.AddOperation(new ResetZones(Context, args), false);
@@ -59,8 +59,8 @@ public class Upgrade : BaseOperation
         Print("Error: This operation doesn't support custom biomes " + string.Join(", ", args.Biomes));
         return;
       }
-      args.Pos = new(0, -4000f);
-      args.MinDistance = 11600;
+      args.Pos = new(0, WorldGenerator.ashlandsYOffset);
+      args.MinDistance = WorldGenerator.ashlandsMinDistance - 400;
       var ids = Helper.GetLocations().Where(loc => loc.m_biome == Heightmap.Biome.DeepNorth && loc.m_enable).Select(loc => loc.m_prefab.name).ToHashSet();
       Executor.AddOperation(new RemoveLocations(Context, [], args), false);
       Executor.AddOperation(new ResetZones(Context, args), false);

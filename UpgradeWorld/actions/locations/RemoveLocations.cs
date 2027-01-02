@@ -43,7 +43,7 @@ public class RemoveLocations : ExecutedOperation
     if (!Args.FilterPosition(position) || ProtectedZones.Contains(zone) || !Args.Roll()) return false;
     if (location != null)
     {
-      Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectRadius(location), location.m_interiorRadius > 0f,
+      Helper.ClearZDOsWithinDistance(zone, position, Args.ObjectRadius(location), Helper.HasInterior(location),
         removeProxy: null, protectedZones: ProtectedZones);
       if (resetTerrain)
         ResetTerrain.Execute(position, Args.TerrainRadius(location), ProtectedZones);

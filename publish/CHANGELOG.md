@@ -1,3 +1,9 @@
+- v1.92
+  - Fixes locations without an interior possibly removing parts of nearby dungeons.
+  - Fixes `vegetation_reset` command not using safe zones. Thanks JPValheim!
+  - Fixes `locations_remove` command not resetting terrain. Thanks JPValheim!
+  - Fixes `zones_reset` not instantly destroying terrain (possibly caused terrain desync on single player). Thanks JPValheim!
+
 - v1.91
   - Adds new parameter `attempts` to `locations_add` and `locations_restore` commands.
   - Fixes terrain operations not handling new snow timestamp. Thanks JPValheim!
@@ -27,21 +33,3 @@
 
 - v1.88
   - Fixed for the new update.
-
-- v1.87
-  - Adds new command `locations_restore` to move locations to the places they would have in a fresh world.
-  - Adds new commands `events_list` and `events_remove` to manage persistent events.
-  - Adds support for setting custom pin type. Thanks Zeall!
-  - Adds `explored` parameter to only target explored or unexplored zones. Thanks Zeall!
-  - Improves `log` parameter handling. Thanks Zeall!
-  - Improves operation output. Thanks Zeall!
-  - Changes `clean_ungenerated` command to `prune_savesystem` which also removes persistent events. No longer part of `world_clean`.
-  - Changes `zones_reset` command to also remove persistent events that touch the reseted zones.
-  - Fixes start hint showing after each operation. Now only shows once. Thanks Zeall!
-  - Fixes error caused by `start` command if no operations are queued. Thanks Zeall!
-  - Fixes `locations_remove` command showing pins when `start` was used. Thanks Zeall!
-  - Fixes `clean_stands` command leaving visual remnants after cleaning. Thanks Zeall!
-
-- v1.86
-  - Fixes `clean_duplicates` command ignoring most filter parameters. Thanks Zeall!
-  - Fixes `pos` parameter not using player coordinates when used without coordinates. Thanks Zeall!

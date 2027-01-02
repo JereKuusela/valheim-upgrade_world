@@ -134,6 +134,34 @@ public static class Helper
     RemoveZDO(zdo);
   }
 
+  private const float SkyHeight = 3000f;
+  private static readonly Dictionary<ZoneSystem.ZoneLocation, bool> SkyCache = [];
+
+  /// <summary>Whether the location puts something up in the sky, like a dungeon.</summary>
+  internal static bool HasInterior(ZoneSystem.ZoneLocation location)
+  {
+    // Many mod locations have an interior radius without having an interior.
+    if (location.m_interiorRadius <= 0f) return false;
+    // Can't be inspected, so the radius is all there is to go by.
+    if (!location.m_prefab.IsValid) return true;
+    if (!SkyCache.TryGetValue(location, out var result))
+      SkyCache[location] = result = HasSkyContent(location);
+    return result;
+  }
+
+  private static bool HasSkyContent(ZoneSystem.ZoneLocation location)
+  {
+    location.m_prefab.Load();
+    try
+    {
+      var asset = location.m_prefab.Asset;
+      if (asset.TryGetComponent<Location>(out var loc) && loc.m_useCustomInteriorTransform && loc.m_generator) return true;
+      var ground = asset.transform.position.y;
+      return asset.GetComponentsInChildren<Transform>(true).Any(t => t.position.y - ground > SkyHeight);
+    }
+    finally { location.m_prefab.Release(); }
+  }
+
   /// <summary>Clears entities too close to a given position.</summary>
   internal static void ClearZDOsWithinDistance(Vector2s zone, Vector3 center, float distance, bool interior,
     Func<ZDO, bool>? removeProxy, HashSet<Vector2s>? protectedZones)
@@ -152,6 +180,8 @@ public static class Helper
       }
       if (!clearObjects || zdo.m_prefab == Settings.ZoneControlHash || zdo.m_prefab == Settings.TerrainCompilerHash) continue;
       var pos = zdo.GetPosition();
+      // Without an own interior, anything in the sky belongs to something else.
+      if (!interior && pos.y > SkyHeight) continue;
       var delta = center - pos;
       delta.y = 0;
       if ((interior && pos.y > 4000f) || delta.magnitude < distance)

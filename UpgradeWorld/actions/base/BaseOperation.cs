@@ -15,7 +15,7 @@ public abstract class BaseOperation(Terminal context, Minimap.PinType? pin = nul
   protected HashSet<Vector2s> ProtectedZones = [];
 
   protected void ClearLocation(Vector2s zone, ZoneSystem.LocationInstance location, float radius) =>
-    Helper.ClearZDOsWithinDistance(zone, location.m_position, radius, location.m_location.m_interiorRadius > 0f,
+    Helper.ClearZDOsWithinDistance(zone, location.m_position, radius, Helper.HasInterior(location.m_location),
       proxy => LocationProxies.Matches(proxy, location), ProtectedZones);
 
   /// <summary>Clears the objects and terrain of a location. Returns false if the location was replaced meanwhile.</summary>
